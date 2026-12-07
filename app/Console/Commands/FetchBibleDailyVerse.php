@@ -32,10 +32,10 @@ class FetchBibleDailyVerse extends Command
         $response = Http::retry(3, 5000)->get('https://taiwanbible.com/blog/dailyverse.jsp');
         if ($response->successful()) {
             $result = trim(str_replace(["\r", "\n", "\t"], '', $response->body()));
+            $result = preg_replace('/(\d+):(\d+)/', '第$1章$2節', $result);
             Cache::put('bible_daily_verse', $result, now()->addHours(24));
         } else {
             $this->error('Failed to fetch the daily verse. Status: '.$response->status());
-            Cache::put('bible_daily_verse', '查詢錯誤', now()->addHours(24));
         }
     }
 }
