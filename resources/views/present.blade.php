@@ -19,8 +19,6 @@
 <header>
   <div class="container">
     <h1 class="display-4">專案展示</h1>
-    <a href="#features" class="btn btn-light btn-lg mt-3">Go</a>
-    <a href="{{ route('home') }}" class="btn btn-outline-light btn-lg mt-3">回首頁</a>
   </div>
 </header>
 
