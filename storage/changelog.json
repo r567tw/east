@@ -159,5 +159,13 @@
         "changes": [
             "在週末進行了大型的重構"
         ]
+    },
+    {
+        "date": "2026-12-07",
+        "changes": [
+            "放回 Swagger 文件",
+            "調整首頁排版",
+            "修正 uptime kuma 為 uptime robot"
+        ]
     }
 ]
