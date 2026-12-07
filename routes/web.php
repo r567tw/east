@@ -4,6 +4,10 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ShortRedirectController;
 use Illuminate\Support\Facades\Route;
 
+Route::domain('s.r567tw.cc')
+    ->get('/{code}', [ShortRedirectController::class, 'redirect'])
+    ->name('short.public');
+    
 Route::get('/', [HomeController::class, 'home'])->name('home');
 
 
@@ -12,6 +16,3 @@ Route::get('present', [HomeController::class, 'present'])->name('present');
 
 // Swagger UI routes
 Route::get('swagger', [HomeController::class, 'swagger'])->name('swagger.ui');
-
-// Short URL redirect
-Route::get('s/{code}', [ShortRedirectController::class, 'redirect'])->name('short.redirect');
