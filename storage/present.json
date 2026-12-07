@@ -33,8 +33,8 @@
     ],
     "monitors": [
         {
-            "image": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/uptime-kuma.svg",
-            "title": "Uptime Kuma",
+            "image": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/uptimerobot.svg",
+            "title": "Uptime Robot",
             "description": "監控網站服務狀態"
         },
         {

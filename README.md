@@ -2,6 +2,8 @@
 
 [![Deploy](https://github.com/r567tw/east/actions/workflows/deploy.yml/badge.svg)](https://github.com/r567tw/east/actions/workflows/deploy.yml)
 [![codecov](https://codecov.io/github/r567tw/east/graph/badge.svg?token=YMF3NXRXRJ)](https://codecov.io/github/r567tw/east)
+[![Project](https://badge.uptimerobot.com/psp/2f09512a137228e8160e090989a3f899.svg?style=logo&theme=dark)](https://stats.uptimerobot.com/hjifDB6jk5?utm_source=status_badge&utm_medium=referral)
+![Uptime SLA](https://badge.uptimerobot.com/sla/cd878a6ac2052bc0f50ad7a4362086d1.svg?theme=dark)
 
 一個基於 Laravel 12 的個人 Side Project，整合多元化 API 服務與實用工具的全端 Web 應用程式。
 
