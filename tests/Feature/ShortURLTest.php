@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\ShortUrl;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tymon\JWTAuth\Facades\JWTAuth;
 
 class ShortURLTest extends TestCase
 {
@@ -12,9 +14,8 @@ class ShortURLTest extends TestCase
 
     public function test_shorturl_index_returns_a_successful_response(): void
     {
-        $this->withoutMiddleware();
-
-        $response = $this->get('/api/short-url');
+        $user = User::factory()->create();
+        $response = $this->withToken(JWTAuth::fromUser($user))->getJson('/api/short-url');
         $response->assertStatus(200);
     }
 

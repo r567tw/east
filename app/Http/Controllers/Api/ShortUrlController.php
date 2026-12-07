@@ -7,15 +7,19 @@ use App\Http\Resources\ShortUrlResource;
 use App\Models\ShortUrl;
 use App\Services\ShortUrlService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 
 class ShortUrlController extends Controller
 {
     public function __construct(public ShortUrlService $service) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        $urls = ShortUrl::where('expires_at', '>', now())->paginate(10);
+        $urls = ShortUrl::where('user_id', $request->user()->id)
+            ->where('expires_at', '>', now())
+            ->latest('id')
+            ->paginate(10);
 
         return ShortUrlResource::collection($urls);
     }
@@ -31,7 +35,7 @@ class ShortUrlController extends Controller
         ]);
 
         if ($request->has('expires_at')) {
-            $expiresAt = $request->input('expires_at');
+            $expiresAt = Carbon::parse($request->input('expires_at'))->setTimezone(config('app.timezone'));
         } else {
             $expiresAt = now()->addDay(); // Default expiration: 1 day
         }

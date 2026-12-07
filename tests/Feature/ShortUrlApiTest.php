@@ -59,9 +59,11 @@ class ShortUrlApiTest extends TestCase
     {
         $user = User::factory()->create();
         $shortUrl = ShortUrl::factory()->create(['user_id' => $user->id]);
+        ShortUrl::factory()->create();
+        ShortUrl::factory()->create(['user_id' => $user->id, 'expires_at' => now()->subDay()]);
         $token = JWTAuth::fromUser($user);
         $response = $this->withHeader('Authorization', "Bearer $token")->getJson('/api/short-url');
-        $response->assertStatus(200)->assertJsonPath('data.0.id', $shortUrl->id);
+        $response->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $shortUrl->id);
     }
 
     public function test_short_url_store_unauthorized()
@@ -89,13 +91,15 @@ class ShortUrlApiTest extends TestCase
     {
         $user = User::factory()->create();
         $token = JWTAuth::fromUser($user);
+        $expiresAt = now()->addDays(7)->setTimezone('Asia/Taipei');
         $response = $this->withHeader('Authorization', "Bearer $token")->postJson('/api/short-url', [
             'url' => 'https://example.com',
-            'expires_at' => now()->addDays(7)->toDateTimeString(),
+            'expires_at' => $expiresAt->toIso8601String(),
         ]);
         $response->assertStatus(201);
         $this->assertDatabaseHas('short_urls', [
             'url' => 'https://example.com',
+            'expires_at' => $expiresAt->setTimezone(config('app.timezone'))->toDateTimeString(),
         ]);
     }
 

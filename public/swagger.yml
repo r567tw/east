@@ -203,8 +203,8 @@ paths:
     get:
       tags:
         - Short URL
-      summary: 查詢所有未過期的短網址
-      description: 每頁回傳 10 筆。
+      summary: 查詢自己建立的未過期短網址
+      description: 依建立順序由新到舊排列，每頁回傳 10 筆。
       security:
         - BearerAuth: []
       parameters:
