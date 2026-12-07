@@ -21,7 +21,7 @@ class BibleDailyVerseTest extends TestCase
 
         Cache::shouldReceive('get')
             ->with('bible_daily_verse')
-            ->andReturn("撒母耳記上 第11章4節 使者到了掃羅住的基比亞，將這話說給百姓聽，百姓就都放聲而哭。");
+            ->andReturn('撒母耳記上 第11章4節 使者到了掃羅住的基比亞，將這話說給百姓聽，百姓就都放聲而哭。');
 
         $response = $this->get('/api/bible-daily-verse');
         $response->assertStatus(200);

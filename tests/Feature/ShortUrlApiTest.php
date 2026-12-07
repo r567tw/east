@@ -32,7 +32,7 @@ class ShortUrlApiTest extends TestCase
             ->assertExactJson(['message' => 'Short URL deleted successfully.']);
 
         $this->assertModelMissing($shortUrl);
-        $this->get('/s/abc123')->assertNotFound();
+        $this->get('https://s.r567tw.cc/abc123')->assertNotFound();
     }
 
     public function test_short_url_destroy_rejects_short_urls_the_user_does_not_own()
@@ -124,7 +124,7 @@ class ShortUrlApiTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.short', 'always')
             ->assertJsonPath('data.0.expires_at', null);
-        $this->get('/s/always')->assertRedirect('https://example.com');
+        $this->get('https://s.r567tw.cc/always')->assertRedirect('https://example.com');
     }
 
     public function test_short_url_store_has_custom_code_authorized()

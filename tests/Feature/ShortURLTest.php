@@ -26,9 +26,11 @@ class ShortURLTest extends TestCase
             'url' => 'https://example.com',
         ]);
 
-        $response = $this->get('/s/abc123');
+        $response = $this->get('https://s.r567tw.cc/abc123');
         $response->assertStatus(302);
         $response->assertRedirect('https://example.com');
+
+        $this->get('https://project.r567tw.cc/s/abc123')->assertNotFound();
     }
 
     public function test_shorturl_error_redirect_expired_response(): void
@@ -38,13 +40,13 @@ class ShortURLTest extends TestCase
             'expires_at' => now()->subDays(1),
         ]);
 
-        $response = $this->get('/s/'.$result->short);
+        $response = $this->get('https://s.r567tw.cc/'.$result->short);
         $response->assertStatus(410);
     }
 
     public function test_shorturl_error_redirect_not_found_response(): void
     {
-        $response = $this->get('/s/nonexistent');
+        $response = $this->get('https://s.r567tw.cc/nonexistent');
         $response->assertStatus(404);
     }
 }

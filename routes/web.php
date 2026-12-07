@@ -7,9 +7,8 @@ use Illuminate\Support\Facades\Route;
 Route::domain('s.r567tw.cc')
     ->get('/{code}', [ShortRedirectController::class, 'redirect'])
     ->name('short.public');
-    
-Route::get('/', [HomeController::class, 'home'])->name('home');
 
+Route::get('/', [HomeController::class, 'home'])->name('home');
 
 // Present routes
 Route::get('present', [HomeController::class, 'present'])->name('present');
