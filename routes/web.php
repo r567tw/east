@@ -6,11 +6,12 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'home'])->name('home');
 
-// Short URL redirect
-Route::get('s/{code}', [ShortRedirectController::class, 'redirect'])->name('short.redirect');
 
 // Presentation and Portal routes
 Route::get('present', [HomeController::class, 'present'])->name('present');
 
 // Swagger UI routes
 Route::get('swagger', [HomeController::class, 'swagger'])->name('swagger.ui');
+
+// Short URL redirect
+Route::get('s/{code}', [ShortRedirectController::class, 'redirect'])->name('short.redirect');
