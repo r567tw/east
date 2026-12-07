@@ -13,6 +13,42 @@ class ShortUrlApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_short_url_destroy_requires_authentication()
+    {
+        $shortUrl = ShortUrl::factory()->create(['short' => 'abc123']);
+
+        $this->deleteJson('/api/short-url/'.$shortUrl->id)->assertUnauthorized();
+        $this->assertModelExists($shortUrl);
+    }
+
+    public function test_short_url_destroy_deletes_the_owners_short_url()
+    {
+        $user = User::factory()->create();
+        $shortUrl = ShortUrl::factory()->create(['short' => 'abc123', 'user_id' => $user->id]);
+
+        $this->withToken(JWTAuth::fromUser($user))
+            ->deleteJson('/api/short-url/'.$shortUrl->id)
+            ->assertOk()
+            ->assertExactJson(['message' => 'Short URL deleted successfully.']);
+
+        $this->assertModelMissing($shortUrl);
+        $this->get('/s/abc123')->assertNotFound();
+    }
+
+    public function test_short_url_destroy_rejects_short_urls_the_user_does_not_own()
+    {
+        $user = User::factory()->create();
+        $otherUsersUrl = ShortUrl::factory()->create(['short' => 'abc123']);
+
+        $this->withToken(JWTAuth::fromUser($user));
+
+        $this->deleteJson('/api/short-url/'.$otherUsersUrl->id, ['user_id' => $otherUsersUrl->user_id])
+            ->assertForbidden();
+        $this->deleteJson('/api/short-url/'.($otherUsersUrl->id + 1))->assertNotFound();
+
+        $this->assertModelExists($otherUsersUrl);
+    }
+
     public function test_short_url_index_unauthorized()
     {
         $response = $this->getJson('/api/short-url');
@@ -22,9 +58,10 @@ class ShortUrlApiTest extends TestCase
     public function test_short_url_index_authorized()
     {
         $user = User::factory()->create();
+        $shortUrl = ShortUrl::factory()->create(['user_id' => $user->id]);
         $token = JWTAuth::fromUser($user);
         $response = $this->withHeader('Authorization', "Bearer $token")->getJson('/api/short-url');
-        $response->assertStatus(200);
+        $response->assertStatus(200)->assertJsonPath('data.0.id', $shortUrl->id);
     }
 
     public function test_short_url_store_unauthorized()
@@ -42,7 +79,7 @@ class ShortUrlApiTest extends TestCase
         $response = $this->withHeader('Authorization', "Bearer $token")->postJson('/api/short-url', [
             'url' => 'https://example.com',
         ]);
-        $response->assertStatus(201);
+        $response->assertStatus(201)->assertJsonPath('data.id', ShortUrl::sole()->id);
         $this->assertDatabaseHas('short_urls', [
             'url' => 'https://example.com',
         ]);

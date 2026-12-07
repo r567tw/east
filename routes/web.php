@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'home'])->name('home');
 
 
-// Presentation and Portal routes
+// Present routes
 Route::get('present', [HomeController::class, 'present'])->name('present');
 
 // Swagger UI routes

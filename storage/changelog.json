@@ -165,7 +165,9 @@
         "changes": [
             "放回 Swagger 文件",
             "調整首頁排版與呈現內容",
-            "修正 uptime kuma 為 uptime robot"
+            "修正 uptime kuma 為 uptime robot",
+            "改善 Bible Daily Verse API 並新增對應的 Test Case",
+            "優化 Short URL API，並新增刪除以及對應的 Test Case"
         ]
     }
 ]

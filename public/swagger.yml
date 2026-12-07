@@ -13,6 +13,25 @@ components:
       scheme: bearer
       bearerFormat: JWT
 
+  schemas:
+    ShortUrl:
+      type: object
+      required: [id, url, short]
+      properties:
+        id:
+          type: integer
+          description: 短網址資源 ID
+          example: 123
+        url:
+          type: string
+          format: uri
+          description: 原始網址
+          example: https://example.com
+        short:
+          type: string
+          description: 短碼，可用於 GET /s/{code}
+          example: abc123
+
 paths:
   /api/get-our-location:
     post:
@@ -177,5 +196,188 @@ paths:
                   air_quality:
                     type: string
                     example: 良好
+        "429":
+          description: 請求過於頻繁，請稍後再試
+
+  /api/short-url:
+    get:
+      tags:
+        - Short URL
+      summary: 查詢所有未過期的短網址
+      description: 每頁回傳 10 筆。
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          description: 頁碼
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: 未過期的短網址清單及分頁資訊
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, links, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ShortUrl'
+                  links:
+                    type: object
+                    properties:
+                      first:
+                        type: string
+                        format: uri
+                      last:
+                        type: string
+                        format: uri
+                      prev:
+                        type: string
+                        format: uri
+                        nullable: true
+                      next:
+                        type: string
+                        format: uri
+                        nullable: true
+                  meta:
+                    type: object
+                    properties:
+                      current_page:
+                        type: integer
+                      from:
+                        type: integer
+                        nullable: true
+                      last_page:
+                        type: integer
+                      links:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            url:
+                              type: string
+                              format: uri
+                              nullable: true
+                            label:
+                              type: string
+                            page:
+                              type: integer
+                              nullable: true
+                            active:
+                              type: boolean
+                      path:
+                        type: string
+                        format: uri
+                      per_page:
+                        type: integer
+                        example: 10
+                      to:
+                        type: integer
+                        nullable: true
+                      total:
+                        type: integer
+        "401":
+          description: 缺少有效的 JWT
+        "429":
+          description: 請求過於頻繁，請稍後再試
+    post:
+      tags:
+        - Short URL
+      summary: 建立短網址
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  format: uri
+                  maxLength: 2048
+                  description: 原始網址
+                  example: https://example.com
+                code:
+                  type: string
+                  description: 自訂短碼，須為唯一值。省略時會自動產生。
+                  example: abc123
+                expires_at:
+                  type: string
+                  description: 到期時間，須晚於目前時間。省略時預設為建立後一天。
+                  example: '2030-01-01T00:00:00+08:00'
+      responses:
+        "201":
+          description: 已建立短網址
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ShortUrl'
+        "401":
+          description: 缺少有效的 JWT
+        "422":
+          description: 請求欄位驗證失敗，例如網址無效、短碼重複或到期時間未晚於目前時間。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  errors:
+                    type: object
+                    additionalProperties:
+                      type: array
+                      items:
+                        type: string
+        "429":
+          description: 請求過於頻繁，請稍後再試
+
+  /api/short-url/{short_url}:
+    delete:
+      tags:
+        - Short URL
+      summary: 刪除自己的短網址
+      description: 使用資源 ID 刪除目前登入使用者擁有的短網址。
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: short_url
+          required: true
+          description: 短網址清單或建立回應中的 id 欄位
+          schema:
+            type: integer
+            example: 123
+      responses:
+        "200":
+          description: 已刪除短網址
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                    example: Short URL deleted successfully.
+        "401":
+          description: 缺少有效的 JWT
+        "403":
+          description: 只有短網址擁有者可以刪除。
+        "404":
+          description: 找不到指定 ID 的短網址。
         "429":
           description: 請求過於頻繁，請稍後再試

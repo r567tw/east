@@ -22,7 +22,9 @@ Route::post('line/webhook', [LineWebhookController::class, 'handle'])->name('lin
 Route::get('air-quality', [AirQualityController::class, 'index'])->name('air.quality')->middleware('throttle:30,1');
 Route::get('astro/{name}', [AstroController::class, 'show'])->name('astro.show')->middleware('throttle:30,1');
 Route::get('bible-daily-verse', [BibleDailyVerseController::class, 'index'])->name('bible.daily.verse')->middleware('throttle:60,1');
-Route::apiResource('short-url', ShortUrlController::class)->only(['index', 'store'])->middleware(['jwt.auth', 'throttle:30,1']);
+Route::apiResource('short-url', ShortUrlController::class)
+    ->only(['index', 'store', 'destroy'])
+    ->middleware(['jwt.auth', 'throttle:30,1']);
 
 // For Line Bot Custom Integration
 Route::post('get-our-location', [LocationController::class, 'getOurLocation'])->name('get.our.location')->middleware(['throttle:10,1']);

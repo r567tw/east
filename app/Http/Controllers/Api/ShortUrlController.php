@@ -7,6 +7,7 @@ use App\Http\Resources\ShortUrlResource;
 use App\Models\ShortUrl;
 use App\Services\ShortUrlService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class ShortUrlController extends Controller
 {
@@ -53,5 +54,14 @@ class ShortUrlController extends Controller
         ]);
 
         return new ShortUrlResource($shortUrl);
+    }
+
+    public function destroy(ShortUrl $shortUrl)
+    {
+        Gate::authorize('delete-short-url', $shortUrl);
+
+        $shortUrl->delete();
+
+        return response()->json(['message' => 'Short URL deleted successfully.'], 200);
     }
 }
