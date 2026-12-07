@@ -16,12 +16,23 @@ components:
   schemas:
     ShortUrl:
       type: object
-      required: [id, url, short]
+      required: [id, expires_at, visit_count, url, short]
       properties:
         id:
           type: integer
           description: 短網址資源 ID
           example: 123
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 短網址到期時間。null 表示永不過期。
+          example: '2030-01-01T00:00:00.000000Z'
+        visit_count:
+          type: integer
+          minimum: 0
+          description: 短網址造訪次數
+          example: 12
         url:
           type: string
           format: uri
@@ -204,7 +215,7 @@ paths:
       tags:
         - Short URL
       summary: 查詢自己建立的未過期短網址
-      description: 依建立順序由新到舊排列，每頁回傳 10 筆。
+      description: 包含永不過期的短網址。依建立順序由新到舊排列，每頁回傳 10 筆。
       security:
         - BearerAuth: []
       parameters:
@@ -312,19 +323,22 @@ paths:
                   example: abc123
                 expires_at:
                   type: string
-                  description: 到期時間，須晚於目前時間。省略時預設為建立後一天。
+                  format: date-time
+                  nullable: true
+                  description: 到期時間，須晚於目前時間。傳入 null 表示永不過期，省略時預設為建立後一天。
                   example: '2030-01-01T00:00:00+08:00'
       responses:
         "201":
-          description: 已建立短網址
+          description: 已建立短網址。可透過 GET /api/short-url 取得短碼與資源 ID。
           content:
             application/json:
               schema:
                 type: object
-                required: [data]
+                required: [message]
                 properties:
-                  data:
-                    $ref: '#/components/schemas/ShortUrl'
+                  message:
+                    type: string
+                    example: Short URL Created successfully.
         "401":
           description: 缺少有效的 JWT
         "422":
@@ -357,7 +371,7 @@ paths:
         - in: path
           name: short_url
           required: true
-          description: 短網址清單或建立回應中的 id 欄位
+          description: 短網址清單中的 id 欄位
           schema:
             type: integer
             example: 123

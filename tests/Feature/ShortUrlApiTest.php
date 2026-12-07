@@ -63,7 +63,9 @@ class ShortUrlApiTest extends TestCase
         ShortUrl::factory()->create(['user_id' => $user->id, 'expires_at' => now()->subDay()]);
         $token = JWTAuth::fromUser($user);
         $response = $this->withHeader('Authorization', "Bearer $token")->getJson('/api/short-url');
-        $response->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $shortUrl->id);
+        $response->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $shortUrl->id)
+            ->assertJsonPath('data.0.expires_at', $shortUrl->expires_at->toJSON())
+            ->assertJsonPath('data.0.visit_count', 0);
     }
 
     public function test_short_url_store_unauthorized()
@@ -81,7 +83,7 @@ class ShortUrlApiTest extends TestCase
         $response = $this->withHeader('Authorization', "Bearer $token")->postJson('/api/short-url', [
             'url' => 'https://example.com',
         ]);
-        $response->assertStatus(201)->assertJsonPath('data.id', ShortUrl::sole()->id);
+        $response->assertCreated()->assertExactJson(['message' => 'Short URL Created successfully.']);
         $this->assertDatabaseHas('short_urls', [
             'url' => 'https://example.com',
         ]);
@@ -103,6 +105,28 @@ class ShortUrlApiTest extends TestCase
         ]);
     }
 
+    public function test_permanent_short_url_survives_cleanup_and_remains_usable(): void
+    {
+        $user = User::factory()->create();
+        $this->withToken(JWTAuth::fromUser($user))
+            ->postJson('/api/short-url', [
+                'url' => 'https://example.com',
+                'code' => 'always',
+                'expires_at' => null,
+            ])
+            ->assertCreated();
+
+        $this->artisan('app:clean-short-url')->assertSuccessful();
+
+        $this->assertDatabaseHas('short_urls', ['short' => 'always', 'expires_at' => null]);
+        $this->getJson('/api/short-url')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.short', 'always')
+            ->assertJsonPath('data.0.expires_at', null);
+        $this->get('/s/always')->assertRedirect('https://example.com');
+    }
+
     public function test_short_url_store_has_custom_code_authorized()
     {
         $user = User::factory()->create();
@@ -114,9 +138,7 @@ class ShortUrlApiTest extends TestCase
         $response->assertStatus(201);
         $this->assertDatabaseHas('short_urls', [
             'url' => 'https://example.com',
-        ]);
-        $response->assertJson([
-            'data' => ['short' => 'custom123'],
+            'short' => 'custom123',
         ]);
     }
 
@@ -125,7 +147,7 @@ class ShortUrlApiTest extends TestCase
         // 1. 先建立一筆已存在的 short code
         ShortUrl::factory()->create([
             'short' => 'ABC123',
-            'expires_at' => now()->addDay(),
+            'expires_at' => null,
         ]);
 
         // 2. Mock Str::random 讓第一次回傳已存在的 code，第二次回傳新 code
@@ -139,6 +161,6 @@ class ShortUrlApiTest extends TestCase
             'url' => 'https://example.com',
         ]);
         $response->assertStatus(201);
-        $this->assertEquals('ZZZZZZ', $response->json('data.short'));
+        $this->assertDatabaseHas('short_urls', ['short' => 'ZZZZZZ', 'user_id' => $user->id]);
     }
 }

@@ -17,7 +17,7 @@ class ShortUrlController extends Controller
     public function index(Request $request)
     {
         $urls = ShortUrl::where('user_id', $request->user()->id)
-            ->where('expires_at', '>', now())
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->latest('id')
             ->paginate(10);
 
@@ -31,13 +31,15 @@ class ShortUrlController extends Controller
         $request->validate([
             'url' => 'required|url|max:2048',
             'code' => 'nullable|string|unique:short_urls,short',
-            'expires_at' => 'date|after:now',
+            'expires_at' => 'nullable|date|after:now',
         ]);
 
+        $expiresAt = now()->addDay();
         if ($request->has('expires_at')) {
-            $expiresAt = Carbon::parse($request->input('expires_at'))->setTimezone(config('app.timezone'));
-        } else {
-            $expiresAt = now()->addDay(); // Default expiration: 1 day
+            $expiration = $request->input('expires_at');
+            $expiresAt = $expiration === null
+                ? null
+                : Carbon::parse($expiration)->setTimezone(config('app.timezone'));
         }
 
         if ($request->has('code')) {
@@ -46,18 +48,18 @@ class ShortUrlController extends Controller
             $shortCode = $this->service->generateCode(); // Generate a random short code
         }
 
-        while (ShortUrl::where('short', $shortCode)->where('expires_at', '>', now())->exists()) {
+        while (ShortUrl::where('short', $shortCode)->exists()) {
             $shortCode = $this->service->generateCode(); // Regenerate if the code already exists
         }
 
-        $shortUrl = ShortUrl::create([
+        ShortUrl::create([
             'url' => $request->url,
             'short' => $shortCode, // Generate a random short code
             'expires_at' => $expiresAt, // Set expiration date
             'user_id' => $request->user()->id,
         ]);
 
-        return new ShortUrlResource($shortUrl);
+        return response()->json(['message' => 'Short URL Created successfully.'], 201);
     }
 
     public function destroy(ShortUrl $shortUrl)
