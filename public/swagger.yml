@@ -6,6 +6,10 @@ info:
 servers:
   - url: "https://project.r567tw.cc"
 
+tags:
+  - name: Short URL
+    description: 建立、查詢和刪除自己的短網址。需要登入取得 JWT，短網址轉址可公開使用。
+
 components:
   securitySchemes:
     BearerAuth:
@@ -209,6 +213,41 @@ paths:
                     example: 良好
         "429":
           description: 請求過於頻繁，請稍後再試
+
+  /api/login:
+    post:
+      tags:
+        - Auth
+      summary: 登入並取得 JWT
+      description: 將回傳的 token 填入 Swagger UI 的 Authorize，即可測試短網址管理端點。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+      responses:
+        "200":
+          description: 登入成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token:
+                    type: string
+        "401":
+          description: 電子郵件或密碼有誤
 
   /api/short-url:
     get:

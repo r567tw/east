@@ -4,7 +4,15 @@
             "icon": "fa-solid fa-file-lines",
             "title": "API Specification",
             "description": "提供 API 文件與規格，方便開發者查詢與測試",
-            "links": [{ "url": "https://r567tw.github.io/swagger-doc", "label": "Spec" }]
+            "links": [{ "url": "/swagger", "label": "Spec" }]
+        },
+        {
+            "icon": "fa-solid fa-link",
+            "title": "短網址管理",
+            "description": "登入後可建立與刪除短網址、自訂短碼與到期時間、查看造訪次數，並下載 QR Code。短網址也可設為永不過期。",
+            "links": [
+                { "url": "https://r567tw.github.io/shorter-app", "label": "短網址管理" }
+            ]
         },
         {
             "icon": "fa-brands fa-line",
