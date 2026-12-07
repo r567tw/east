@@ -5,6 +5,9 @@ use App\Http\Controllers\ShortRedirectController;
 use Illuminate\Support\Facades\Route;
 
 Route::domain('s.r567tw.cc')
+    ->get('/', fn () => redirect()->away('https://project.r567tw.cc'));
+
+Route::domain('s.r567tw.cc')
     ->get('/{code}', [ShortRedirectController::class, 'redirect'])
     ->name('short.public');
 

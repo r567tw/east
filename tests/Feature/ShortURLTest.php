@@ -12,6 +12,12 @@ class ShortURLTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_short_domain_root_redirects_to_the_short_link_manager(): void
+    {
+        $this->get('https://s.r567tw.cc/')
+            ->assertRedirect('https://project.r567tw.cc');
+    }
+
     public function test_shorturl_index_returns_a_successful_response(): void
     {
         $user = User::factory()->create();
