@@ -157,14 +157,14 @@
     {
         "date": "2026-11-01",
         "changes": [
-            "在週末進行了大型的重構"
+            "在週末進行了大型的重構(Line Webhook)"
         ]
     },
     {
         "date": "2026-12-07",
         "changes": [
             "放回 Swagger 文件",
-            "調整首頁排版",
+            "調整首頁排版與呈現內容",
             "修正 uptime kuma 為 uptime robot"
         ]
     }
