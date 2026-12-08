@@ -4,6 +4,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ShortRedirectController;
 use Illuminate\Support\Facades\Route;
 
+// Short URL redirect routes
 Route::domain('s.r567tw.cc')
     ->get('/', fn () => redirect()->away('https://project.r567tw.cc'));
 

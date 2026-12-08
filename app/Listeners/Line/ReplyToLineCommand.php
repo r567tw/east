@@ -29,14 +29,15 @@ class ReplyToLineCommand
     private function processCommand(string $command, ?User $user): string
     {
         return match (true) {
-            in_array($command, ['天氣', '空氣', '空汙', '空氣品質', 'air', '位置'], true) => $this->processLocationCommand($command, $user),
+            in_array($command, ['空氣', '空汙', '空氣品質', 'air'], true) => $this->processAirQualityCommand($command),
+            str_starts_with($command, '天氣') => $this->processWeatherCommand($command, $user),
+            $command === '位置' => $this->processLocationCommand($command, $user),
             str_starts_with($command, '運勢') => $this->processAstroCommand($command),
             str_starts_with($command, '精簡') => GeminiAiClient::summarizeText(str_replace('精簡', '', $command)) ?: '無法精簡該段文字。',
             str_starts_with($command, '翻譯') => GeminiAiClient::translate(str_replace('翻譯', '', $command)) ?: '無法翻譯該段文字。',
             default => match ($command) {
                 'version' => 'Laravel Version: '.app()->version()."\nPHP Version: ".PHP_VERSION."\nReference: https://php.watch/versions",
-                'help' => "可用指令：\n/天氣 - 查詢天氣\n/空氣 - 查詢空汙\n/位置 - 查詢已連結帳號的經緯度和城市",
-                default => "未知指令：{$command}，請使用 /help 查看可用指令。",
+                default => "未知指令：{$command}",
             },
         };
     }
@@ -52,10 +53,37 @@ class ReplyToLineCommand
         }
 
         return match ($command) {
-            '天氣' => (new WeatherClient)->getWeather($user->location),
-            '空氣', '空汙', '空氣品質', 'air' => AirQualityClient::getAirQuality($user->lat, $user->lng),
             '位置' => "你的經緯度: {$user->lat},{$user->lng}\n城市：{$user->location}",
+            default => '未知指令：'.$command,
         };
+    }
+
+    private function processWeatherCommand(string $command): string
+    {
+        if (preg_match('/^天氣(?:[\s:：]*)(.+)$/iu', $command, $matches) === 1) {
+            $location = trim($matches[1]);
+
+            if ($location !== '') {
+                $result = (new WeatherClient)->getWeather($location);
+
+                if (is_array($result)){
+                    return "天氣查詢結果：\n{$result['weatherInfo']} \n舒適度:{$result['comfortIndex']}\n降雨機率：{$result['rainyProbability']}%";
+                } else {
+                    return "天氣查詢結果：失敗";
+                }
+            }
+        }
+
+        return "請提供地點，例如：\n/天氣 高雄市\n";
+    }
+
+    private function processAirQualityCommand(string $command): string
+    {
+        if (preg_match('/^(?:空氣|空汙|空氣品質|air)\s+([+-]?(?:\d+(?:\.\d+)?|\.\d*))\s*,\s*([+-]?(?:\d+(?:\.\d+)?|\.\d*))$/iu', $command, $matches) === 1) {
+            return AirQualityClient::getAirQuality((float) $matches[1], (float) $matches[2]);
+        }
+
+        return "請提供經緯度，例如：\n/空氣 25.0330,121.5654\n/空氣 25.0330 121.5654";
     }
 
     private function processAstroCommand(string $command): string

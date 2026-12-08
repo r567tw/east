@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\JWTAuthController;
 use App\Http\Controllers\Api\LineWebhookController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\ShortUrlController;
+use App\Http\Controllers\Api\WeatherController;
 use Illuminate\Support\Facades\Route;
 
 // Authentication Routes
@@ -20,6 +21,7 @@ Route::post('line/webhook', [LineWebhookController::class, 'handle'])->name('lin
 
 // Production Useful Routes
 Route::get('air-quality', [AirQualityController::class, 'index'])->name('air.quality')->middleware('throttle:30,1');
+Route::get('weather/{name}', [WeatherController::class, 'index'])->name('weather.info')->middleware('throttle:30,1');
 Route::get('astro/{name}', [AstroController::class, 'show'])->name('astro.show')->middleware('throttle:30,1');
 Route::get('bible-daily-verse', [BibleDailyVerseController::class, 'index'])->name('bible.daily.verse')->middleware('throttle:60,1');
 Route::apiResource('short-url', ShortUrlController::class)
