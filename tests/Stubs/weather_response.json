@@ -1,0 +1,13 @@
+{
+    "records": {
+        "location": [
+            {
+                "weatherElement": [
+                    {"elementName": "Wx", "time": [{"parameter": {"parameterName": "晴"}}]},
+                    {"elementName": "PoP", "time": [{"parameter": {"parameterName": "10"}}]},
+                    {"elementName": "CI", "time": [{"parameter": {"parameterName": "舒適"}}]}
+                ]
+            }
+        ]
+    }
+}

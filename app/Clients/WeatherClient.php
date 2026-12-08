@@ -9,32 +9,30 @@ class WeatherClient
     public function getWeather($locationName = '高雄市'): string|array
     {
         $weatherApiKey = config('app.cwb_api_key');
-        $url = "https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001?Authorization={$weatherApiKey}&format=JSON&locationName={$locationName}&elementName=Wx,PoP,CI";
-        $response = Http::get($url);
+        $response = Http::get('https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001', [
+            'Authorization' => $weatherApiKey,
+            'format' => 'JSON',
+            'locationName' => $locationName,
+            'elementName' => 'Wx,PoP,CI',
+        ]);
+        $elements = $response->json('records.location.0.weatherElement');
 
-        if ($response->successful()) {
-            $data = $response->json();
-
-            $weatherInfo = $this->getWeatherElement('Wx', $data);
-            $rainyProbability = $this->getWeatherElement('PoP', $data);
-            $comfortIndex = $this->getWeatherElement('CI', $data);
-
-            // return "天氣查詢結果：\n{$weatherInfo} \n舒適度:{$comfortIndex}\n降雨機率：{$rainyProbability}%";
-            return [
-                'weatherInfo' => $weatherInfo,
-                'comfortIndex' => $comfortIndex,
-                'rainyProbability' => $rainyProbability,
-            ];
-        } else {
+        if (! $response->successful() || ! is_array($elements) || $elements === []) {
             return '天氣查詢失敗，請稍後再試。';
         }
+
+        return [
+            'weatherInfo' => $this->getWeatherElement('Wx', $elements),
+            'comfortIndex' => $this->getWeatherElement('CI', $elements),
+            'rainyProbability' => $this->getWeatherElement('PoP', $elements),
+        ];
     }
 
-    private function getWeatherElement(string $name, array $data): string
+    private function getWeatherElement(string $name, array $elements): string
     {
-        foreach ($data['records']['location'][0]['weatherElement'] as $element) {
+        foreach ($elements as $element) {
             if ($element['elementName'] === $name) {
-                return $element['time'][0]['parameter']['parameterName'];
+                return $element['time'][0]['parameter']['parameterName'] ?? '';
             }
         }
 

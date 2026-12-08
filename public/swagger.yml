@@ -98,6 +98,60 @@ paths:
         "429":
           description: 請求過於頻繁，請稍後再試
 
+  /api/weather/{name}:
+    get:
+      tags:
+        - Public
+      summary: 取得指定縣市的天氣預報
+      description: 查詢中央氣象署資料，回傳天氣概況、舒適度與降雨機率。
+      parameters:
+        - in: path
+          name: name
+          required: true
+          description: 中央氣象署使用的縣市名稱
+          schema:
+            type: string
+          example: 高雄市
+      responses:
+        "200":
+          description: 天氣預報
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result]
+                properties:
+                  result:
+                    type: object
+                    required: [location, weatherInfo, comfortIndex, rainyProbability]
+                    properties:
+                      location:
+                        type: string
+                        example: 高雄市
+                      weatherInfo:
+                        type: string
+                        example: 晴
+                      comfortIndex:
+                        type: string
+                        example: 舒適
+                      rainyProbability:
+                        type: string
+                        description: 含百分比符號的降雨機率
+                        example: "10%"
+        "429":
+          description: 超過每分鐘 30 次的請求限制
+        "500":
+          description: 無法取得指定縣市的天氣資訊
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+                    example: 無法取得天氣資訊
+
   /api/astro/{name}:
     get:
       tags:

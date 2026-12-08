@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Unit\Helpers;
+namespace Tests\Unit\Clients;
 
 use App\Clients\WeatherClient;
 use Illuminate\Support\Facades\Http;
@@ -11,39 +11,14 @@ class WeatherClientTest extends TestCase
     public function test_get_weather_successful_response()
     {
         Http::fake([
-            '*' => Http::response([
-                'records' => [
-                    'location' => [[
-                        'weatherElement' => [
-                            [
-                                'elementName' => 'Wx',
-                                'time' => [[
-                                    'parameter' => ['parameterName' => '晴'],
-                                ]],
-                            ],
-                            [
-                                'elementName' => 'PoP',
-                                'time' => [[
-                                    'parameter' => ['parameterName' => '10'],
-                                ]],
-                            ],
-                            [
-                                'elementName' => 'CI',
-                                'time' => [[
-                                    'parameter' => ['parameterName' => '舒適'],
-                                ]],
-                            ],
-                        ],
-                    ]],
-                ],
-            ], 200),
+            'opendata.cwa.gov.tw/*' => Http::response(file_get_contents(__DIR__.'/../../Stubs/weather_response.json')),
         ]);
-        $helper = new WeatherClient;
-        $result = $helper->getWeather('高雄市');
-        $this->assertStringContainsString('天氣查詢結果', $result);
-        $this->assertStringContainsString('晴', $result);
-        $this->assertStringContainsString('舒適', $result);
-        $this->assertStringContainsString('10', $result);
+
+        $this->assertSame([
+            'weatherInfo' => '晴',
+            'comfortIndex' => '舒適',
+            'rainyProbability' => '10',
+        ], (new WeatherClient)->getWeather('高雄市'));
     }
 
     public function test_get_weather_failed_response()

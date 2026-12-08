@@ -7,6 +7,8 @@ use App\Services\LineWebhookService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class LineWebhookTest extends TestCase
@@ -63,24 +65,107 @@ class LineWebhookTest extends TestCase
         });
     }
 
-    public function test_line_webhook_replies_to_commands(): void
+    #[DataProvider('airQualityCommands')]
+    public function test_unlinked_user_can_check_air_quality(string $command): void
     {
-        $this->withoutMiddleware();
-        Http::fake();
-        config(['line.line_access_token' => 'test-access-token']);
-
-        $response = $this->postJson('/api/line/webhook', [
-            'events' => [[
-                'type' => 'message',
-                'replyToken' => 'command-reply-token',
-                'source' => ['userId' => 'U654321'],
-                'message' => ['type' => 'text', 'text' => '/help'],
-            ]],
+        $this->expectsDatabaseQueryCount(0);
+        Http::preventStrayRequests();
+        Http::fake([
+            'tw-air-status.r567tw.workers.dev*' => Http::response(['air' => '良好']),
+            'api.line.me/v2/bot/message/reply' => Http::response(),
         ]);
 
-        $response->assertOk();
-        Http::assertSent(fn ($request) => $request->data()['replyToken'] === 'command-reply-token'
-            && str_contains($request->data()['messages'][0]['text'], '可用指令'));
+        $this->postSignedCommand($command)->assertOk();
+
+        Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://tw-air-status.r567tw.workers.dev')
+            && $request['lat'] === '25.033' && $request['log'] === '121.5654');
+        $this->assertCommandReply('空氣品質：良好');
+    }
+
+    public static function airQualityCommands(): array
+    {
+        return [
+            'comma' => ['/空氣 25.0330,121.5654'],
+            'space' => ['/空汙 25.0330 121.5654'],
+            'long name' => ['/空氣品質 25.0330, 121.5654'],
+            'English alias' => ['/AIR 25.0330,121.5654'],
+        ];
+    }
+
+    public function test_unlinked_user_can_check_weather(): void
+    {
+        $this->expectsDatabaseQueryCount(0);
+        Http::preventStrayRequests();
+        Http::fake([
+            'opendata.cwa.gov.tw/*' => Http::response(file_get_contents(__DIR__.'/../Stubs/weather_response.json')),
+            'api.line.me/v2/bot/message/reply' => Http::response(),
+        ]);
+
+        $this->postSignedCommand('／天氣：臺北市')->assertOk();
+
+        Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://opendata.cwa.gov.tw/')
+            && $request['locationName'] === '臺北市');
+        $this->assertCommandReply("天氣查詢結果：\n晴 \n舒適度:舒適\n降雨機率：10%");
+    }
+
+    public function test_weather_lookup_failure_is_sent_as_a_line_reply(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'opendata.cwa.gov.tw/*' => Http::response([], 503),
+            'api.line.me/v2/bot/message/reply' => Http::response(),
+        ]);
+
+        $this->postSignedCommand('/天氣 高雄市')->assertOk();
+
+        $this->assertCommandReply('天氣查詢結果：失敗');
+    }
+
+    #[DataProvider('invalidCommandArguments')]
+    public function test_invalid_arguments_return_usage_without_calling_a_provider(string $command, string $reply): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['api.line.me/v2/bot/message/reply' => Http::response()]);
+
+        $this->postSignedCommand($command)->assertOk();
+
+        Http::assertSentCount(1);
+        $this->assertCommandReply($reply);
+    }
+
+    public static function invalidCommandArguments(): array
+    {
+        return [
+            'missing city' => ['/天氣：', "請提供地點，例如：\n/天氣 高雄市\n"],
+            'malformed coordinates' => ['/air .,121.5654', "請提供經緯度，例如：\n/空氣 25.0330,121.5654\n/空氣 25.0330 121.5654"],
+        ];
+    }
+
+    private function postSignedCommand(string $command): TestResponse
+    {
+        config([
+            'line.line_access_token' => 'test-access-token',
+            'line.line_channel_secret' => 'test-channel-secret',
+        ]);
+        $body = json_encode(['events' => [[
+            'type' => 'message',
+            'replyToken' => 'command-reply-token',
+            'source' => ['userId' => 'U_UNLINKED'],
+            'message' => ['type' => 'text', 'text' => $command],
+        ]]], JSON_THROW_ON_ERROR);
+
+        return $this->call('POST', '/api/line/webhook', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_LINE_SIGNATURE' => base64_encode(hash_hmac('sha256', $body, 'test-channel-secret', true)),
+        ], $body);
+    }
+
+    private function assertCommandReply(string $text): void
+    {
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.line.me/v2/bot/message/reply'
+            && $request->data()['replyToken'] === 'command-reply-token'
+            && $request->data()['messages'][0]['text'] === $text);
     }
 
     public function test_unknown_command_does_not_stop_later_events_in_the_batch(): void

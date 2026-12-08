@@ -37,7 +37,7 @@ class LineWebhookServiceTest extends TestCase
                 'type' => 'message',
                 'replyToken' => 'command-reply-token',
                 'source' => ['userId' => 'U123'],
-                'message' => ['type' => 'text', 'text' => '/help'],
+                'message' => ['type' => 'text', 'text' => '/version'],
             ],
             [
                 'type' => 'message',
@@ -66,7 +66,7 @@ class LineWebhookServiceTest extends TestCase
         Event::assertDispatched(MessageEvent::class, fn (MessageEvent $event) => $event->message === 'hello'
             && $event->replyToken === 'message-reply-token'
             && $event->userId === 'U123');
-        Event::assertDispatched(CommandEvent::class, fn (CommandEvent $event) => $event->command === '/help'
+        Event::assertDispatched(CommandEvent::class, fn (CommandEvent $event) => $event->command === '/version'
             && $event->replyToken === 'command-reply-token');
         Event::assertDispatchedTimes(MessageEvent::class, 1);
         Event::assertDispatchedTimes(CommandEvent::class, 1);
@@ -75,16 +75,6 @@ class LineWebhookServiceTest extends TestCase
         Event::assertDispatched(InvalidEvent::class, fn (InvalidEvent $event) => $event->replyToken === 'missing-text-reply-token');
         Event::assertDispatched(InvalidEvent::class, fn (InvalidEvent $event) => $event->replyToken === 'missing-user-reply-token');
         Event::assertDispatched(InvalidEvent::class, fn (InvalidEvent $event) => $event->replyToken === 'unsupported-event-reply-token');
-    }
-
-    public function test_process_returns_expected_string()
-    {
-        $this->assertStringContainsString('請先綁定 LINE 帳號', $this->commandReply('天氣'));
-    }
-
-    public function test_process_returns_command_string()
-    {
-        $this->assertStringContainsString('未知指令', $this->commandReply('hello'));
     }
 
     public function test_process_command_astro()
@@ -96,40 +86,25 @@ class LineWebhookServiceTest extends TestCase
         $this->assertStringContainsString('射手座', $result);
     }
 
-    public function test_process_command_weather_no_user()
+    public function test_weather_requires_a_location_even_for_linked_users(): void
     {
-        $result = $this->commandReply('天氣');
-        $this->assertStringContainsString('請先綁定 LINE 帳號', $result);
+        $this->assertStringContainsString('請提供地點', $this->commandReply('天氣', ['location' => '高雄市']));
+        Http::assertSentCount(1);
     }
 
-    public function test_process_command_weather_no_location()
+    public function test_air_quality_requires_coordinates_even_for_linked_users(): void
     {
-        $result = $this->commandReply('天氣', ['location' => null]);
-        $this->assertStringContainsString('請先設定你的位置', $result);
+        $this->assertStringContainsString('請提供經緯度', $this->commandReply('空氣', [
+            'lat' => 25.033,
+            'lng' => 121.5654,
+            'location' => '臺北市',
+        ]));
+        Http::assertSentCount(1);
     }
 
-    public function test_process_command_air_no_user()
+    public function test_process_command_unknown(): void
     {
-        $result = $this->commandReply('空氣');
-        $this->assertStringContainsString('請先綁定 LINE 帳號', $result);
-    }
-
-    public function test_process_command_air_no_location()
-    {
-        $result = $this->commandReply('空氣', ['location' => null]);
-        $this->assertStringContainsString('請先設定你的位置', $result);
-    }
-
-    public function test_process_command_unknown()
-    {
-        $result = $this->commandReply('not-a-command');
-        $this->assertStringContainsString('未知指令', $result);
-    }
-
-    public function test_process_command_help()
-    {
-        $result = $this->commandReply('help');
-        $this->assertStringContainsString('可用指令', $result);
+        $this->assertSame('未知指令：help', $this->commandReply('help'));
     }
 
     public function test_process_command_version()
@@ -168,40 +143,6 @@ class LineWebhookServiceTest extends TestCase
         $this->assertIsString($result);
     }
 
-    public function test_process_command_weather_success()
-    {
-        Http::fake([
-            '*' => Http::response([
-                'records' => [
-                    'location' => [[
-                        'weatherElement' => [
-                            [
-                                'elementName' => 'Wx',
-                                'time' => [[
-                                    'parameter' => ['parameterName' => '晴'],
-                                ]],
-                            ],
-                            [
-                                'elementName' => 'PoP',
-                                'time' => [[
-                                    'parameter' => ['parameterName' => '10'],
-                                ]],
-                            ],
-                            [
-                                'elementName' => 'CI',
-                                'time' => [[
-                                    'parameter' => ['parameterName' => '舒適'],
-                                ]],
-                            ],
-                        ],
-                    ]],
-                ],
-            ], 200),
-        ]);
-        $result = $this->commandReply('天氣', ['location' => '高雄市']);
-        $this->assertStringContainsString('天氣查詢結果', $result);
-    }
-
     /**
      * @param  array<string, mixed>|null  $userAttributes
      */
@@ -214,20 +155,6 @@ class LineWebhookServiceTest extends TestCase
 
             if (str_contains($request->url(), 'astro.click108.com.tw')) {
                 return Http::response(file_get_contents(__DIR__.'/../../Stubs/astro_response.html'), 200);
-            }
-
-            if (str_contains($request->url(), 'opendata.cwa.gov.tw')) {
-                return Http::response([
-                    'records' => [
-                        'location' => [[
-                            'weatherElement' => [
-                                ['elementName' => 'Wx', 'time' => [['parameter' => ['parameterName' => '晴']]]],
-                                ['elementName' => 'PoP', 'time' => [['parameter' => ['parameterName' => '10']]]],
-                                ['elementName' => 'CI', 'time' => [['parameter' => ['parameterName' => '舒適']]]],
-                            ],
-                        ]],
-                    ],
-                ], 200);
             }
 
             return Http::response([

@@ -3,7 +3,7 @@
         {
             "icon": "fa-solid fa-file-lines",
             "title": "API Specification",
-            "description": "提供 API 文件與規格，方便開發者查詢與測試",
+            "description": "提供天氣預報、星座運勢、空氣品質及短網址等 API 的規格與測試介面",
             "links": [{ "url": "/swagger", "label": "Spec" }]
         },
         {
@@ -16,8 +16,8 @@
         },
         {
             "icon": "fa-brands fa-line",
-            "title": "Line 個人助手(不開放)",
-            "description": "串接 Line Webhook 查詢天氣、黃金、空氣品質等資訊",
+            "title": "LINE 個人助手（不開放）",
+            "description": "直接在 LINE 傳送「/天氣 高雄市」或「/空氣 25.0330,121.5654」，即可依指定縣市或座標查詢，無需綁定帳號。",
             "links": []
         }
     ],

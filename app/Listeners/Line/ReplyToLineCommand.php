@@ -18,20 +18,16 @@ class ReplyToLineCommand
     public function handle(CommandEvent $event): void
     {
         $command = trim(str_replace('／', '/', mb_strtolower($event->command)));
-        $user = $event->userId === null
-            ? null
-            : User::where('line_user_id', $event->userId)->first();
-
-        $result = $this->processCommand(trim(mb_substr($command, 1)), $user);
+        $result = $this->processCommand(trim(mb_substr($command, 1)), $event->userId);
         $this->lineClient->sendMessage($event->replyToken, $result);
     }
 
-    private function processCommand(string $command, ?User $user): string
+    private function processCommand(string $command, ?string $userId): string
     {
         return match (true) {
-            in_array($command, ['空氣', '空汙', '空氣品質', 'air'], true) => $this->processAirQualityCommand($command),
-            str_starts_with($command, '天氣') => $this->processWeatherCommand($command, $user),
-            $command === '位置' => $this->processLocationCommand($command, $user),
+            preg_match('/^(?:空氣品質|空氣|空汙|air)(?:\s|$)/u', $command) === 1 => $this->processAirQualityCommand($command),
+            str_starts_with($command, '天氣') => $this->processWeatherCommand($command),
+            $command === '位置' => $this->processLocationCommand($userId),
             str_starts_with($command, '運勢') => $this->processAstroCommand($command),
             str_starts_with($command, '精簡') => GeminiAiClient::summarizeText(str_replace('精簡', '', $command)) ?: '無法精簡該段文字。',
             str_starts_with($command, '翻譯') => GeminiAiClient::translate(str_replace('翻譯', '', $command)) ?: '無法翻譯該段文字。',
@@ -42,8 +38,10 @@ class ReplyToLineCommand
         };
     }
 
-    private function processLocationCommand(string $command, ?User $user): string
+    private function processLocationCommand(?string $userId): string
     {
+        $user = $userId === null ? null : User::where('line_user_id', $userId)->first();
+
         if ($user === null) {
             return '請先綁定 LINE 帳號。';
         }
@@ -52,34 +50,29 @@ class ReplyToLineCommand
             return '請先設定你的位置。';
         }
 
-        return match ($command) {
-            '位置' => "你的經緯度: {$user->lat},{$user->lng}\n城市：{$user->location}",
-            default => '未知指令：'.$command,
-        };
+        return "你的經緯度: {$user->lat},{$user->lng}\n城市：{$user->location}";
     }
 
     private function processWeatherCommand(string $command): string
     {
-        if (preg_match('/^天氣(?:[\s:：]*)(.+)$/iu', $command, $matches) === 1) {
-            $location = trim($matches[1]);
+        $location = preg_replace('/^天氣[\s:：]*/u', '', $command);
 
-            if ($location !== '') {
-                $result = (new WeatherClient)->getWeather($location);
-
-                if (is_array($result)){
-                    return "天氣查詢結果：\n{$result['weatherInfo']} \n舒適度:{$result['comfortIndex']}\n降雨機率：{$result['rainyProbability']}%";
-                } else {
-                    return "天氣查詢結果：失敗";
-                }
-            }
+        if ($location === '') {
+            return "請提供地點，例如：\n/天氣 高雄市\n";
         }
 
-        return "請提供地點，例如：\n/天氣 高雄市\n";
+        $result = (new WeatherClient)->getWeather($location);
+
+        if (! is_array($result)) {
+            return '天氣查詢結果：失敗';
+        }
+
+        return "天氣查詢結果：\n{$result['weatherInfo']} \n舒適度:{$result['comfortIndex']}\n降雨機率：{$result['rainyProbability']}%";
     }
 
     private function processAirQualityCommand(string $command): string
     {
-        if (preg_match('/^(?:空氣|空汙|空氣品質|air)\s+([+-]?(?:\d+(?:\.\d+)?|\.\d*))\s*,\s*([+-]?(?:\d+(?:\.\d+)?|\.\d*))$/iu', $command, $matches) === 1) {
+        if (preg_match('/^(?:空氣|空汙|空氣品質|air)\s+([+-]?(?:\d+(?:\.\d+)?|\.\d+))(?:\s*,\s*|\s+)([+-]?(?:\d+(?:\.\d+)?|\.\d+))$/iu', $command, $matches) === 1) {
             return AirQualityClient::getAirQuality((float) $matches[1], (float) $matches[2]);
         }
 
