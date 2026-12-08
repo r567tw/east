@@ -169,5 +169,13 @@
             "改善 Bible Daily Verse API 並新增對應的 Test Case",
             "優化 Short URL API，並新增刪除以及對應的 Test Case"
         ]
+    },
+    {
+        "date": "2026-12-08",
+        "changes": [
+            "短網址改用專用子網域，支援永久有效連結，並定期清理過期連結",
+            "新增天氣查詢 API，LINE Bot 支援直接輸入縣市查天氣、輸入經緯度查空氣品質",
+            "LINE Bot 收到位置訊息後可回覆所在縣市，並新增對應的 PHPUnit 測試"
+        ]
     }
 ]
