@@ -121,6 +121,57 @@ class LineWebhookTest extends TestCase
         $this->assertCommandReply('天氣查詢結果：失敗');
     }
 
+    #[DataProvider('locationLookupResponses')]
+    public function test_line_webhook_replies_to_a_location_message(array $response, int $status, string $reply): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'nominatim.openstreetmap.org/reverse*' => Http::response($response, $status),
+            'api.line.me/v2/bot/message/reply' => Http::response(),
+        ]);
+
+        $this->postSignedMessage([
+            'type' => 'location',
+            'latitude' => 25.033,
+            'longitude' => 121.5654,
+        ], 'location-reply-token')->assertOk();
+
+        Http::assertSentCount(2);
+        Http::assertSent(function ($request) {
+            parse_str(parse_url($request->url(), PHP_URL_QUERY) ?? '', $query);
+
+            return $request->method() === 'GET'
+                && str_starts_with($request->url(), 'https://nominatim.openstreetmap.org/reverse?')
+                && ($query['lat'] ?? null) === '25.033'
+                && ($query['lon'] ?? null) === '121.5654';
+        });
+        $this->assertLineReply($reply, 'location-reply-token');
+    }
+
+    public static function locationLookupResponses(): array
+    {
+        return [
+            'city' => [['address' => ['city' => '臺北市']], 200, '您所在的位置是：臺北市'],
+            'county' => [['address' => ['county' => '宜蘭縣']], 200, '您所在的位置是：宜蘭縣'],
+            'no matching address' => [['address' => []], 200, '無法取得地理位置資訊，請稍後再試'],
+            'lookup failure' => [[], 503, '無法取得地理位置資訊，請稍後再試'],
+        ];
+    }
+
+    public function test_line_webhook_rejects_a_location_message_without_longitude(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['api.line.me/v2/bot/message/reply' => Http::response()]);
+
+        $this->postSignedMessage([
+            'type' => 'location',
+            'latitude' => 25.033,
+        ], 'location-reply-token')->assertOk();
+
+        Http::assertSentCount(1);
+        $this->assertLineReply('無效的地理位置訊息', 'location-reply-token');
+    }
+
     #[DataProvider('invalidCommandArguments')]
     public function test_invalid_arguments_return_usage_without_calling_a_provider(string $command, string $reply): void
     {
@@ -143,15 +194,20 @@ class LineWebhookTest extends TestCase
 
     private function postSignedCommand(string $command): TestResponse
     {
+        return $this->postSignedMessage(['type' => 'text', 'text' => $command], 'command-reply-token');
+    }
+
+    private function postSignedMessage(array $message, string $replyToken): TestResponse
+    {
         config([
             'line.line_access_token' => 'test-access-token',
             'line.line_channel_secret' => 'test-channel-secret',
         ]);
         $body = json_encode(['events' => [[
             'type' => 'message',
-            'replyToken' => 'command-reply-token',
+            'replyToken' => $replyToken,
             'source' => ['userId' => 'U_UNLINKED'],
-            'message' => ['type' => 'text', 'text' => $command],
+            'message' => $message,
         ]]], JSON_THROW_ON_ERROR);
 
         return $this->call('POST', '/api/line/webhook', [], [], [], [
@@ -163,8 +219,13 @@ class LineWebhookTest extends TestCase
 
     private function assertCommandReply(string $text): void
     {
+        $this->assertLineReply($text, 'command-reply-token');
+    }
+
+    private function assertLineReply(string $text, string $replyToken): void
+    {
         Http::assertSent(fn ($request) => $request->url() === 'https://api.line.me/v2/bot/message/reply'
-            && $request->data()['replyToken'] === 'command-reply-token'
+            && $request->data()['replyToken'] === $replyToken
             && $request->data()['messages'][0]['text'] === $text);
     }
 

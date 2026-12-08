@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Clients\NominatimClient;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class LocationController extends Controller
         $lat = $request->input('lat'); // latitude
         $lng = $request->input('lng'); // longitude
 
-        $location = $this->getLocationFromCoordinates($lat, $lng);
+        $location = (new NominatimClient)->getLocationFromCoordinates($lat, $lng);
         if ($location === null) {
             return response()->json(['error' => 'Unable to fetch location data'], 404);
         }

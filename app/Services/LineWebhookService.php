@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Events\Line\CommandEvent;
 use App\Events\Line\InvalidEvent;
+use App\Events\Line\LocationEvent;
 use App\Events\Line\MessageEvent;
 
 class LineWebhookService
@@ -26,11 +27,22 @@ class LineWebhookService
     /**
      * @param  array<string, mixed>  $event
      */
-    private function processMessage(array $event): CommandEvent|MessageEvent|InvalidEvent
+    private function processMessage(array $event): CommandEvent|MessageEvent|LocationEvent|InvalidEvent
     {
-        $replyToken = $event['replyToken'];
+        $replyToken = $event['replyToken'] ?? null;
         $message = $event['message'] ?? [];
-        if (! is_array($message) || ($message['type'] ?? null) !== 'text' || ! is_string($message['text'] ?? null)) {
+
+        if (! is_array($message)) {
+            return new InvalidEvent($replyToken);
+        }
+
+        $messageType = $message['type'] ?? null;
+
+        if ($messageType === 'location') {
+            return new LocationEvent($replyToken, $message);
+        }
+
+        if ($messageType !== 'text' || ! is_string($message['text'] ?? null)) {
             return new InvalidEvent($replyToken);
         }
 
