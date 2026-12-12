@@ -14,6 +14,100 @@ class ShortUrlApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_bookmarks_only_lists_the_owners_active_titled_links(): void
+    {
+        $this->getJson('/api/bookmarks')->assertUnauthorized();
+
+        $user = User::factory()->create();
+        $bookmark = ShortUrl::factory()->create(['user_id' => $user->id, 'title' => 'Bookmark']);
+        ShortUrl::factory()->create(['user_id' => $user->id, 'title' => null]);
+        ShortUrl::factory()->create(['user_id' => $user->id, 'title' => '   ']);
+        ShortUrl::factory()->create(['user_id' => $user->id, 'title' => 'Expired', 'expires_at' => now()->subDay()]);
+        ShortUrl::factory()->create(['title' => 'Another owner']);
+
+        $this->withToken(JWTAuth::fromUser($user))
+            ->getJson('/api/bookmarks')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $bookmark->id);
+
+        $this->getJson('/api/short-url')->assertOk()->assertJsonPath('meta.total', 3);
+    }
+
+    public function test_owner_can_update_only_the_short_url_title_and_expiration(): void
+    {
+        $user = User::factory()->create();
+        $shortUrl = ShortUrl::factory()->create([
+            'user_id' => $user->id,
+            'expires_at' => now()->addDay(),
+            'visit_count' => 0,
+        ]);
+        $endpoint = '/api/short-url/'.$shortUrl->id;
+        $this->withToken(JWTAuth::fromUser($user));
+
+        $this->patchJson($endpoint, [
+            'title' => '活動首頁',
+            'url' => 'https://example.com/replacement',
+            'code' => 'replacement',
+            'short' => 'replacement',
+            'user_id' => User::factory()->create()->id,
+            'visit_count' => 999,
+        ])->assertOk()
+            ->assertJsonPath('data.title', '活動首頁')
+            ->assertJsonPath('data.expires_at', $shortUrl->expires_at->toJSON());
+
+        $this->patchJson($endpoint, ['expires_at' => null])
+            ->assertOk()
+            ->assertJsonPath('data.title', '活動首頁')
+            ->assertJsonPath('data.expires_at', null);
+
+        $expiresAt = now()->addWeek()->utc();
+        $this->patchJson($endpoint, ['title' => null, 'expires_at' => $expiresAt->toIso8601String()])
+            ->assertOk()
+            ->assertJsonPath('data.title', null)
+            ->assertJsonPath('data.expires_at', $expiresAt->copy()->startOfSecond()->toJSON());
+
+        $this->assertDatabaseHas('short_urls', [
+            'id' => $shortUrl->id,
+            'title' => null,
+            'expires_at' => $expiresAt->setTimezone(config('app.timezone'))->toDateTimeString(),
+            'url' => $shortUrl->url,
+            'short' => $shortUrl->short,
+            'user_id' => $user->id,
+            'visit_count' => 0,
+        ]);
+    }
+
+    public function test_short_url_update_requires_ownership(): void
+    {
+        $shortUrl = ShortUrl::factory()->create(['title' => 'Original']);
+        $endpoint = '/api/short-url/'.$shortUrl->id;
+
+        $this->patchJson($endpoint, ['title' => 'Replacement'])->assertUnauthorized();
+
+        $this->withToken(JWTAuth::fromUser(User::factory()->create()));
+        $this->patchJson($endpoint, ['title' => 'Replacement'])->assertForbidden();
+        $this->patchJson('/api/short-url/'.($shortUrl->id + 1), ['title' => 'Replacement'])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('short_urls', ['id' => $shortUrl->id, 'title' => 'Original']);
+    }
+
+    public function test_short_url_update_rejects_invalid_title_and_expiration(): void
+    {
+        $user = User::factory()->create();
+        $shortUrl = ShortUrl::factory()->create(['user_id' => $user->id, 'title' => 'Original']);
+        $this->withToken(JWTAuth::fromUser($user))
+            ->patchJson('/api/short-url/'.$shortUrl->id, [
+                'title' => str_repeat('a', 256),
+                'expires_at' => now()->subDay()->toIso8601String(),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['title', 'expires_at']);
+
+        $this->assertDatabaseHas('short_urls', ['id' => $shortUrl->id, 'title' => 'Original']);
+    }
+
     public function test_short_url_destroy_requires_authentication()
     {
         $shortUrl = ShortUrl::factory()->create(['short' => 'abc123']);

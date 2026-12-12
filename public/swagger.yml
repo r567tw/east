@@ -14,7 +14,7 @@ tags:
     description: 登入取得 JWT，JWT 可用於測試短網址和 Todo 管理網址。
 
   - name: Short URL
-    description: 建立、查詢和刪除自己的短網址。需要登入取得 JWT，短網址轉址可公開使用。
+    description: 建立、查詢、更新和刪除自己的短網址。需要登入取得 JWT，短網址轉址可公開使用。
 
   - name: Todo
     description: 管理目前登入使用者的任務。
@@ -664,6 +664,61 @@ paths:
           description: 請求過於頻繁，請稍後再試
 
   /api/short-url/{short_url}:
+    patch:
+      tags:
+        - Short URL
+      summary: 更新自己的短網址
+      description: 可更新標題和到期時間。省略的欄位保留原值。
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: short_url
+          required: true
+          description: 短網址清單中的 id 欄位
+          schema:
+            type: integer
+            example: 123
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  nullable: true
+                  maxLength: 255
+                  description: 傳入 null 可清除標題。
+                  example: 活動首頁
+                expires_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: 到期時間須晚於目前時間。傳入 null 可設為永久有效。
+                  example: '2030-01-01T00:00:00+08:00'
+      responses:
+        "200":
+          description: 更新後的短網址
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ShortUrl'
+        "401":
+          description: 缺少有效的 JWT
+        "403":
+          description: 只有短網址擁有者可以更新。
+        "404":
+          description: 找不到指定 ID 的短網址。
+        "422":
+          description: 欄位驗證失敗，例如標題超過 255 字元或到期時間未晚於目前時間。
+        "429":
+          description: 請求過於頻繁，請稍後再試
     delete:
       tags:
         - Short URL

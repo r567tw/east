@@ -19,9 +19,12 @@ class TaskController extends Controller
 
     public function index(IndexTaskRequest $request): AnonymousResourceCollection
     {
-        $tasks = $this->service->paginateForUser($request->user(), $request->completedFilter());
+        $user = $request->user();
+        $tasks = $this->service->paginateForUser($user, $request->completedFilter(), $request->tagFilter());
 
-        return TaskIndexResource::collection($tasks->withQueryString());
+        return TaskIndexResource::collection($tasks->withQueryString())->additional([
+            'meta' => ['tags' => $this->service->tagsForUser($user)],
+        ]);
     }
 
     public function store(SaveTaskRequest $request): JsonResponse

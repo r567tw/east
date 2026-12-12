@@ -8,7 +8,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class TaskRepository
 {
-    public function paginateForUser(User $user, ?bool $completed): LengthAwarePaginator
+    public function paginateForUser(User $user, ?bool $completed, ?string $tag = null): LengthAwarePaginator
     {
         $tasks = $user->tasks();
 
@@ -16,7 +16,24 @@ class TaskRepository
             $tasks->where('completed', $completed);
         }
 
+        if ($tag === '') {
+            $tasks->where(fn ($query) => $query->whereNull('tag')->orWhereRaw("TRIM(tag) = ''"));
+        } elseif ($tag !== null) {
+            $tasks->where('tag', $tag);
+        }
+
         return $tasks->latest('id')->paginate(10);
+    }
+
+    /** @return list<string> */
+    public function tagsForUser(User $user): array
+    {
+        return $user->tasks()
+            ->whereRaw("TRIM(tag) <> ''")
+            ->distinct()
+            ->orderBy('tag')
+            ->pluck('tag')
+            ->all();
     }
 
     public function findForUser(User $user, string $id, bool $lockForUpdate = false): Task

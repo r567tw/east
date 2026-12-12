@@ -107,6 +107,30 @@ class TaskApiTest extends TestCase
         $this->assertDatabaseHas('tasks', ['id' => $id, 'tag' => null]);
     }
 
+    public function test_task_index_filters_by_tag_and_completion_for_the_owner(): void
+    {
+        $user = User::factory()->create();
+        $shopping = Task::factory()->for($user)->create(['tag' => '購物', 'completed' => false]);
+        $untagged = Task::factory()->for($user)->create(['tag' => null, 'completed' => false]);
+        Task::factory()->for($user)->create(['tag' => '購物', 'completed' => true]);
+        Task::factory()->for(User::factory())->create(['tag' => 'Private', 'completed' => false]);
+        $this->withToken(JWTAuth::fromUser($user));
+
+        $this->getJson('/api/tasks?completed=0&tag='.rawurlencode('購物'))
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.tags', ['購物'])
+            ->assertJsonPath('data.0.id', $shopping->id);
+
+        $this->getJson('/api/tasks?tag=')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $untagged->id);
+
+        $this->getJson('/api/tasks?tag[]=購物')
+            ->assertUnprocessable()->assertJsonValidationErrors('tag');
+    }
+
     public function test_task_index_is_paginated_filtered_and_scoped_to_the_owner(): void
     {
         $user = User::factory()->create();

@@ -13,9 +13,15 @@ class TaskService
 {
     public function __construct(private readonly TaskRepository $tasks) {}
 
-    public function paginateForUser(User $user, ?bool $completed): LengthAwarePaginator
+    public function paginateForUser(User $user, ?bool $completed, ?string $tag = null): LengthAwarePaginator
     {
-        return $this->tasks->paginateForUser($user, $completed);
+        return $this->tasks->paginateForUser($user, $completed, $tag);
+    }
+
+    /** @return list<string> */
+    public function tagsForUser(User $user): array
+    {
+        return $this->tasks->tagsForUser($user);
     }
 
     public function findForUser(User $user, string $id): Task

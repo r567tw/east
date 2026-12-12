@@ -25,7 +25,11 @@ Route::get('air-quality', [AirQualityController::class, 'index'])->name('air.qua
 Route::get('weather/{name}', [WeatherController::class, 'index'])->name('weather.info')->middleware('throttle:30,1');
 Route::get('astro/{name}', [AstroController::class, 'show'])->name('astro.show')->middleware('throttle:30,1');
 Route::get('bible-daily-verse', [BibleDailyVerseController::class, 'index'])->name('bible.daily.verse')->middleware('throttle:60,1');
+
+// Short URL Routes
 Route::apiResource('short-url', ShortUrlController::class)->only(['index', 'store', 'destroy'])->middleware(['jwt.auth', 'throttle:30,1']);
+Route::patch('short-url/{short_url}', [ShortUrlController::class, 'update'])->name('short-url.update')->middleware(['jwt.auth', 'throttle:30,1']);
+Route::get('bookmarks', [ShortUrlController::class, 'bookmarks'])->name('bookmarks.index')->middleware(['jwt.auth', 'throttle:30,1']);
 
 Route::apiResource('tasks', TaskController::class)->middleware(['jwt.auth', 'throttle:30,1']);
 

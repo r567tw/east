@@ -15,18 +15,16 @@ class ShortUrlService
 {
     public function __construct(private readonly ShortUrlRepository $shortUrls) {}
 
-    public function paginateActiveForUser(User $user): LengthAwarePaginator
+    public function paginateActiveForUser(User $user, bool $titledOnly = false): LengthAwarePaginator
     {
-        return $this->shortUrls->paginateActiveForUser($user);
+        return $this->shortUrls->paginateActiveForUser($user, $titledOnly);
     }
 
     public function create(User $user, array $attributes): ShortUrl
     {
         $expiresAt = now()->addDay();
         if (array_key_exists('expires_at', $attributes)) {
-            $expiresAt = $attributes['expires_at'] === null
-                ? null
-                : Carbon::parse($attributes['expires_at'])->setTimezone(config('app.timezone'));
+            $expiresAt = $this->normalizeExpiration($attributes['expires_at']);
         }
 
         $customCode = $attributes['code'] ?? null;
@@ -53,6 +51,24 @@ class ShortUrlService
                 }
             }
         }
+    }
+
+    public function update(ShortUrl $shortUrl, array $attributes): ShortUrl
+    {
+        if (array_key_exists('expires_at', $attributes)) {
+            $attributes['expires_at'] = $this->normalizeExpiration($attributes['expires_at']);
+        }
+
+        $this->shortUrls->update($shortUrl, $attributes);
+
+        return $shortUrl;
+    }
+
+    private function normalizeExpiration(?string $expiresAt): ?Carbon
+    {
+        return $expiresAt === null
+            ? null
+            : Carbon::parse($expiresAt)->setTimezone(config('app.timezone'));
     }
 
     public function delete(ShortUrl $shortUrl): void

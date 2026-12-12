@@ -17,6 +17,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::define('update-short-url', fn (User $user, ShortUrl $shortUrl): bool => $user->id === $shortUrl->user_id);
         Gate::define('delete-short-url', fn (User $user, ShortUrl $shortUrl): bool => $user->id === $shortUrl->user_id);
 
         RateLimiter::for('api', function (Request $request) {
