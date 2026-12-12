@@ -7,8 +7,17 @@ servers:
   - url: "https://project.r567tw.cc"
 
 tags:
+  - name: Public
+    description: 公開的 API，無需登入即可使用。
+
+  - name: Auth
+    description: 登入取得 JWT，JWT 可用於測試短網址和 Todo 管理網址。
+
   - name: Short URL
     description: 建立、查詢和刪除自己的短網址。需要登入取得 JWT，短網址轉址可公開使用。
+
+  - name: Todo
+    description: 管理目前登入使用者的任務。
 
 components:
   securitySchemes:
@@ -46,6 +55,168 @@ components:
           type: string
           description: 短碼，可用於 GET /s/{code}
           example: abc123
+
+    TaskFields:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: 買牛奶
+        description:
+          type: string
+          nullable: true
+          maxLength: 255
+        long_description:
+          type: string
+          nullable: true
+          maxLength: 255
+        completed:
+          type: boolean
+          example: false
+
+    TaskWrite:
+      allOf:
+        - $ref: '#/components/schemas/TaskFields'
+        - type: object
+          required: [title]
+
+    Task:
+      allOf:
+        - $ref: '#/components/schemas/TaskFields'
+        - type: object
+          required: [id, title, description, long_description, completed, created_at, updated_at]
+          properties:
+            id:
+              type: integer
+              format: int64
+              example: 123
+            created_at:
+              type: string
+              format: date-time
+              nullable: true
+            updated_at:
+              type: string
+              format: date-time
+              nullable: true
+
+    TaskSummary:
+      type: object
+      required: [id, title, completed, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 123
+        title:
+          type: string
+          maxLength: 255
+          example: 買牛奶
+        completed:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    TaskResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/Task'
+
+    TaskPage:
+      type: object
+      required: [data, links, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskSummary'
+        links:
+          type: object
+          properties:
+            first:
+              type: string
+              format: uri
+            last:
+              type: string
+              format: uri
+            prev:
+              type: string
+              format: uri
+              nullable: true
+            next:
+              type: string
+              format: uri
+              nullable: true
+        meta:
+          type: object
+          properties:
+            current_page:
+              type: integer
+            from:
+              type: integer
+              nullable: true
+            last_page:
+              type: integer
+            links:
+              type: array
+              items:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    format: uri
+                    nullable: true
+                  label:
+                    type: string
+                  page:
+                    type: integer
+                    nullable: true
+                  active:
+                    type: boolean
+            path:
+              type: string
+              format: uri
+            per_page:
+              type: integer
+              example: 10
+            to:
+              type: integer
+              nullable: true
+            total:
+              type: integer
+
+  responses:
+    TaskUnauthorized:
+      description: 缺少有效的 JWT
+    TaskNotFound:
+      description: 找不到指定的任務，或任務不屬於目前登入的使用者。
+    TaskValidationError:
+      description: 請求欄位驗證失敗
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message, errors]
+            properties:
+              message:
+                type: string
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+    TaskRateLimited:
+      description: 請求過於頻繁，請稍後再試
 
 paths:
   /api/get-our-location:
@@ -273,7 +444,7 @@ paths:
       tags:
         - Auth
       summary: 登入並取得 JWT
-      description: 將回傳的 token 填入 Swagger UI 的 Authorize，即可測試短網址管理端點。
+      description: 將回傳的 token 填入 Swagger UI 的 Authorize，即可測試短網址和 Todo 管理端點。
       security: []
       requestBody:
         required: true
@@ -488,3 +659,166 @@ paths:
           description: 找不到指定 ID 的短網址。
         "429":
           description: 請求過於頻繁，請稍後再試
+
+  /api/tasks:
+    get:
+      tags: [Todo]
+      summary: 查詢自己的任務
+      description: 每頁回傳 10 筆，依建立順序由新到舊排列。
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: completed
+          description: 0 為未完成，1 為已完成。省略時回傳兩種狀態。
+          schema:
+            type: integer
+            enum: [0, 1]
+        - in: query
+          name: page
+          description: 頁碼
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: 任務列表與分頁資訊
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPage'
+        "401":
+          $ref: '#/components/responses/TaskUnauthorized'
+        "422":
+          $ref: '#/components/responses/TaskValidationError'
+        "429":
+          $ref: '#/components/responses/TaskRateLimited'
+    post:
+      tags: [Todo]
+      summary: 建立任務
+      description: 省略 completed 時，任務預設為未完成。
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskWrite'
+            example:
+              title: 買牛奶
+      responses:
+        "201":
+          description: 任務已建立
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        "401":
+          $ref: '#/components/responses/TaskUnauthorized'
+        "422":
+          $ref: '#/components/responses/TaskValidationError'
+        "429":
+          $ref: '#/components/responses/TaskRateLimited'
+
+  /api/tasks/{task}:
+    parameters:
+      - in: path
+        name: task
+        required: true
+        description: 任務的 id 欄位
+        schema:
+          type: integer
+          format: int64
+          example: 123
+    get:
+      tags: [Todo]
+      summary: 查詢單筆任務
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: 任務資料
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        "401":
+          $ref: '#/components/responses/TaskUnauthorized'
+        "404":
+          $ref: '#/components/responses/TaskNotFound'
+        "429":
+          $ref: '#/components/responses/TaskRateLimited'
+    patch:
+      tags: [Todo]
+      summary: 更新指定的任務欄位
+      description: 省略的欄位保留原值。將 completed 設為 true 可標記完成，設為 false 可重新開啟。
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskFields'
+            example:
+              completed: true
+      responses:
+        "200":
+          description: 任務已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        "401":
+          $ref: '#/components/responses/TaskUnauthorized'
+        "404":
+          $ref: '#/components/responses/TaskNotFound'
+        "422":
+          $ref: '#/components/responses/TaskValidationError'
+        "429":
+          $ref: '#/components/responses/TaskRateLimited'
+    put:
+      tags: [Todo]
+      summary: 更新任務
+      description: title 必填。其餘欄位省略時保留原值。
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskWrite'
+            example:
+              title: 買低脂牛奶
+      responses:
+        "200":
+          description: 任務已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        "401":
+          $ref: '#/components/responses/TaskUnauthorized'
+        "404":
+          $ref: '#/components/responses/TaskNotFound'
+        "422":
+          $ref: '#/components/responses/TaskValidationError'
+        "429":
+          $ref: '#/components/responses/TaskRateLimited'
+    delete:
+      tags: [Todo]
+      summary: 刪除任務
+      security:
+        - BearerAuth: []
+      responses:
+        "204":
+          description: 任務已刪除
+        "401":
+          $ref: '#/components/responses/TaskUnauthorized'
+        "404":
+          $ref: '#/components/responses/TaskNotFound'
+        "429":
+          $ref: '#/components/responses/TaskRateLimited'
