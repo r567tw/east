@@ -7,6 +7,8 @@ use App\Http\Requests\SaveTaskRequest;
 use App\Http\Resources\TaskIndexResource;
 use App\Http\Resources\TaskResource;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class TaskController extends Controller
 {
@@ -27,7 +29,13 @@ class TaskController extends Controller
 
     public function store(SaveTaskRequest $request)
     {
-        $task = $request->user()->tasks()->create($request->validated());
+        $task = $request->user()->tasks()->make($request->validated());
+
+        if ($task->completed) {
+            $task->completed_at = now();
+        }
+
+        $task->save();
 
         return (new TaskResource($task))->response()->setStatusCode(201);
     }
@@ -39,8 +47,26 @@ class TaskController extends Controller
 
     public function update(SaveTaskRequest $request, string $task)
     {
-        $ownedTask = $request->user()->tasks()->findOrFail($task);
-        $ownedTask->update($request->validated());
+        $ownedTask = DB::transaction(function () use ($request, $task) {
+            $ownedTask = $request->user()->tasks()->lockForUpdate()->findOrFail($task);
+            $attributes = $request->validated();
+
+            if ($ownedTask->completed && array_key_exists('description', $attributes)) {
+                throw ValidationException::withMessages([
+                    'description' => '已完成的待辦無法修改描述。',
+                ]);
+            }
+
+            $ownedTask->fill($attributes);
+
+            if ($ownedTask->isDirty('completed')) {
+                $ownedTask->completed_at = $ownedTask->completed ? now() : null;
+            }
+
+            $ownedTask->save();
+
+            return $ownedTask;
+        });
 
         return new TaskResource($ownedTask);
     }

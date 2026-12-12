@@ -30,7 +30,7 @@ class ShortUrlController extends Controller
         // Validate the request and save the short URL
         $request->validate([
             'url' => 'required|url|max:2048',
-            'code' => 'nullable|string|unique:short_urls,short',
+            'code' => ['bail', 'nullable', 'string', 'min:1', 'max:32', 'regex:/\A[A-Za-z0-9-]+\z/', 'unique:short_urls,short'],
             'expires_at' => 'nullable|date|after:now',
         ]);
 
@@ -42,11 +42,7 @@ class ShortUrlController extends Controller
                 : Carbon::parse($expiration)->setTimezone(config('app.timezone'));
         }
 
-        if ($request->has('code')) {
-            $shortCode = $request->input('code');
-        } else {
-            $shortCode = $this->service->generateCode(); // Generate a random short code
-        }
+        $shortCode = $request->input('code') ?? $this->service->generateCode();
 
         while (ShortUrl::where('short', $shortCode)->exists()) {
             $shortCode = $this->service->generateCode(); // Regenerate if the code already exists

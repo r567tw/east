@@ -13,7 +13,6 @@ class Task extends Model
     protected $fillable = [
         'title',
         'description',
-        'long_description',
         'completed',
     ];
 
@@ -23,7 +22,17 @@ class Task extends Model
 
     protected $casts = [
         'completed' => 'boolean',
+        'completed_at' => 'datetime',
     ];
+
+    public function completionDurationSeconds(): ?int
+    {
+        if (! $this->completed || ! $this->created_at || ! $this->completed_at) {
+            return null;
+        }
+
+        return max(0, $this->completed_at->getTimestamp() - $this->created_at->getTimestamp());
+    }
 
     public function user(): BelongsTo
     {

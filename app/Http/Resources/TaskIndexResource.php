@@ -13,6 +13,8 @@ class TaskIndexResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'completed' => $this->completed,
+            'completed_at' => $this->completed_at?->toJSON(),
+            'completion_duration_seconds' => $this->resource->completionDurationSeconds(),
             'created_at' => $this->created_at?->toJSON(),
             'updated_at' => $this->updated_at?->toJSON(),
         ];

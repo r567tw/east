@@ -11,7 +11,6 @@ class SaveTaskRequest extends FormRequest
         return [
             'title' => $this->isMethod('PATCH') ? 'sometimes|required|string|max:255' : 'required|string|max:255',
             'description' => ['nullable', 'string', 'max:255'],
-            'long_description' => ['nullable', 'string', 'max:255'],
             'completed' => ['boolean'],
         ];
     }

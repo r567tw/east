@@ -38,12 +38,41 @@ class TaskApiTest extends TestCase
         $this->assertDatabaseHas('tasks', ['id' => $id, 'user_id' => $user->id]);
         $this->getJson($url)->assertOk()->assertJsonPath('data.title', 'Todo');
 
-        $this->patchJson($url, ['completed' => true, 'description' => null])
+        $createdAt = Task::findOrFail($id)->created_at;
+        $this->travelTo($createdAt->copy()->addSeconds(95));
+
+        $this->patchJson($url, ['description' => null])
+            ->assertOk()
+            ->assertJsonPath('data.description', null);
+        $this->patchJson($url, ['description' => 'Updated'])
+            ->assertOk()
+            ->assertJsonPath('data.description', 'Updated');
+
+        $this->patchJson($url, ['completed' => true])
             ->assertOk()
             ->assertJsonPath('data.title', 'Todo')
-            ->assertJsonPath('data.description', null)
-            ->assertJsonPath('data.completed', true);
-        $this->patchJson($url, ['completed' => false])->assertOk()->assertJsonPath('data.completed', false);
+            ->assertJsonPath('data.description', 'Updated')
+            ->assertJsonPath('data.completed', true)
+            ->assertJsonPath('data.completion_duration_seconds', 95);
+
+        $this->travel(5)->minutes();
+        $this->patchJson($url, ['description' => 'Replaced'])
+            ->assertUnprocessable()->assertJsonValidationErrors('description');
+        $this->patchJson($url, ['description' => null])
+            ->assertUnprocessable()->assertJsonValidationErrors('description');
+        $this->patchJson($url, ['completed' => false, 'description' => 'Reopened'])
+            ->assertUnprocessable()->assertJsonValidationErrors('description');
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.description', 'Updated')
+            ->assertJsonPath('data.completed', true)
+            ->assertJsonPath('data.completion_duration_seconds', 95);
+        $this->patchJson($url, ['completed' => true])
+            ->assertOk()->assertJsonPath('data.completion_duration_seconds', 95);
+        $this->getJson('/api/tasks')
+            ->assertOk()->assertJsonPath('data.0.completion_duration_seconds', 95);
+        $this->patchJson($url, ['completed' => false])->assertOk()->assertJsonPath('data.completed', false)
+            ->assertJsonPath('data.completed_at', null)
+            ->assertJsonPath('data.completion_duration_seconds', null);
 
         $this->deleteJson($url)->assertNoContent();
         $this->getJson($url)->assertNotFound();
@@ -56,7 +85,6 @@ class TaskApiTest extends TestCase
         $completed = Task::factory()->for($user)->create([
             'completed' => true,
             'description' => 'Details',
-            'long_description' => 'More details',
         ]);
         Task::factory()->for(User::factory())->create(['completed' => true]);
         Task::factory()->create(['completed' => true]);
@@ -70,7 +98,7 @@ class TaskApiTest extends TestCase
             ->assertJsonPath('meta.total', 12);
         $this->getJson('/api/tasks/'.$completed->id)->assertOk()
             ->assertJsonPath('data.description', 'Details')
-            ->assertJsonPath('data.long_description', 'More details');
+            ->assertJsonMissingPath('data.long_description');
         $this->getJson('/api/tasks?completed=1')->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $completed->id);
         $this->getJson('/api/tasks?completed=0&page=2')->assertOk()->assertJsonCount(1, 'data')
@@ -96,8 +124,8 @@ class TaskApiTest extends TestCase
         $task = Task::factory()->for($user)->create();
         $this->withToken(JWTAuth::fromUser($user));
 
-        $this->postJson('/api/tasks', ['long_description' => str_repeat('a', 256)])
-            ->assertUnprocessable()->assertJsonValidationErrors(['title', 'long_description']);
+        $this->postJson('/api/tasks', ['description' => str_repeat('a', 256)])
+            ->assertUnprocessable()->assertJsonValidationErrors(['title', 'description']);
         $this->patchJson('/api/tasks/'.$task->id, ['title' => null, 'completed' => 'yes'])
             ->assertUnprocessable()->assertJsonValidationErrors(['title', 'completed']);
         $this->getJson('/api/tasks?completed=2')

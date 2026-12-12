@@ -583,8 +583,12 @@ paths:
                   example: https://example.com
                 code:
                   type: string
-                  description: 自訂短碼，須為唯一值。省略時會自動產生。
-                  example: abc123
+                  nullable: true
+                  minLength: 1
+                  maxLength: 32
+                  pattern: '^[A-Za-z0-9-]+$'
+                  description: 自訂短碼，須為唯一值。省略或傳入 null 時會自動產生 8 碼英數短碼。
+                  example: Summer-Sale-2026
                 expires_at:
                   type: string
                   format: date-time

@@ -130,29 +130,43 @@ class ShortUrlApiTest extends TestCase
     public function test_short_url_store_has_custom_code_authorized()
     {
         $user = User::factory()->create();
-        $token = JWTAuth::fromUser($user);
-        $response = $this->withHeader('Authorization', "Bearer $token")->postJson('/api/short-url', [
-            'url' => 'https://example.com',
-            'code' => 'custom123',
-        ]);
-        $response->assertStatus(201);
-        $this->assertDatabaseHas('short_urls', [
-            'url' => 'https://example.com',
-            'short' => 'custom123',
-        ]);
+        $this->withToken(JWTAuth::fromUser($user));
+
+        foreach (['0', str_repeat('Ab-1', 8)] as $code) {
+            $this->postJson('/api/short-url', [
+                'url' => 'https://example.com',
+                'code' => $code,
+            ])->assertCreated();
+
+            $this->assertDatabaseHas('short_urls', ['short' => $code]);
+            $this->get('https://s.r567tw.cc/'.$code)->assertRedirect('https://example.com');
+        }
+    }
+
+    public function test_short_url_store_rejects_invalid_custom_codes(): void
+    {
+        $user = User::factory()->create();
+        $this->withToken(JWTAuth::fromUser($user));
+
+        foreach ([str_repeat('a', 33), 'a_b', 'a/b', 'a b', '短碼'] as $code) {
+            $this->postJson('/api/short-url', [
+                'url' => 'https://example.com',
+                'code' => $code,
+            ])->assertUnprocessable()->assertJsonValidationErrors('code');
+        }
     }
 
     public function test_short_url_store_code_regenerate_authorized()
     {
         // 1. 先建立一筆已存在的 short code
         ShortUrl::factory()->create([
-            'short' => 'ABC123',
+            'short' => 'ABC12345',
             'expires_at' => null,
         ]);
 
-        // 2. Mock Str::random 讓第一次回傳已存在的 code，第二次回傳新 code
+        // 2. 讓產生器先回傳已存在的短碼，再回傳新短碼
         $serviceMock = \Mockery::mock(ShortUrlService::class);
-        $serviceMock->shouldReceive('generateCode')->andReturn('ABC123', 'ZZZZZZ');
+        $serviceMock->shouldReceive('generateCode')->andReturn('ABC12345', 'ZZZZZZZZ');
         $this->app->instance(ShortUrlService::class, $serviceMock);
 
         $user = User::factory()->create();
@@ -161,6 +175,6 @@ class ShortUrlApiTest extends TestCase
             'url' => 'https://example.com',
         ]);
         $response->assertStatus(201);
-        $this->assertDatabaseHas('short_urls', ['short' => 'ZZZZZZ', 'user_id' => $user->id]);
+        $this->assertDatabaseHas('short_urls', ['short' => 'ZZZZZZZZ', 'user_id' => $user->id]);
     }
 }
