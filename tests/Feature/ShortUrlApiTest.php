@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ShortUrl;
 use App\Models\User;
+use App\Repositories\ShortUrlRepository;
 use App\Services\ShortUrlService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -165,7 +166,7 @@ class ShortUrlApiTest extends TestCase
         ]);
 
         // 2. 讓產生器先回傳已存在的短碼，再回傳新短碼
-        $serviceMock = \Mockery::mock(ShortUrlService::class);
+        $serviceMock = \Mockery::mock(ShortUrlService::class, [$this->app->make(ShortUrlRepository::class)])->makePartial();
         $serviceMock->shouldReceive('generateCode')->andReturn('ABC12345', 'ZZZZZZZZ');
         $this->app->instance(ShortUrlService::class, $serviceMock);
 

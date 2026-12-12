@@ -3,66 +3,36 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreShortUrlRequest;
 use App\Http\Resources\ShortUrlResource;
 use App\Models\ShortUrl;
 use App\Services\ShortUrlService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 
 class ShortUrlController extends Controller
 {
-    public function __construct(public ShortUrlService $service) {}
+    public function __construct(private readonly ShortUrlService $service) {}
 
-    public function index(Request $request)
+    public function index(Request $request): AnonymousResourceCollection
     {
-        $urls = ShortUrl::where('user_id', $request->user()->id)
-            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->latest('id')
-            ->paginate(10);
-
-        return ShortUrlResource::collection($urls);
+        return ShortUrlResource::collection($this->service->paginateActiveForUser($request->user()));
     }
 
-    public function store(Request $request)
+    public function store(StoreShortUrlRequest $request): JsonResponse
     {
-        // Logic to create a new short URL
-        // Validate the request and save the short URL
-        $request->validate([
-            'url' => 'required|url|max:2048',
-            'code' => ['bail', 'nullable', 'string', 'min:1', 'max:32', 'regex:/\A[A-Za-z0-9-]+\z/', 'unique:short_urls,short'],
-            'expires_at' => 'nullable|date|after:now',
-        ]);
-
-        $expiresAt = now()->addDay();
-        if ($request->has('expires_at')) {
-            $expiration = $request->input('expires_at');
-            $expiresAt = $expiration === null
-                ? null
-                : Carbon::parse($expiration)->setTimezone(config('app.timezone'));
-        }
-
-        $shortCode = $request->input('code') ?? $this->service->generateCode();
-
-        while (ShortUrl::where('short', $shortCode)->exists()) {
-            $shortCode = $this->service->generateCode(); // Regenerate if the code already exists
-        }
-
-        ShortUrl::create([
-            'url' => $request->url,
-            'short' => $shortCode, // Generate a random short code
-            'expires_at' => $expiresAt, // Set expiration date
-            'user_id' => $request->user()->id,
-        ]);
+        $this->service->create($request->user(), $request->validated());
 
         return response()->json(['message' => 'Short URL Created successfully.'], 201);
     }
 
-    public function destroy(ShortUrl $shortUrl)
+    public function destroy(ShortUrl $shortUrl): JsonResponse
     {
         Gate::authorize('delete-short-url', $shortUrl);
 
-        $shortUrl->delete();
+        $this->service->delete($shortUrl);
 
         return response()->json(['message' => 'Short URL deleted successfully.'], 200);
     }

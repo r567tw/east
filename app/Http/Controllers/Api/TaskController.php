@@ -3,77 +3,47 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\IndexTaskRequest;
 use App\Http\Requests\SaveTaskRequest;
 use App\Http\Resources\TaskIndexResource;
 use App\Http\Resources\TaskResource;
+use App\Services\TaskService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 
 class TaskController extends Controller
 {
-    public function index(Request $request)
+    public function __construct(private readonly TaskService $service) {}
+
+    public function index(IndexTaskRequest $request): AnonymousResourceCollection
     {
-        $filters = $request->validate([
-            'completed' => ['sometimes', 'required', 'in:0,1'],
-        ]);
+        $tasks = $this->service->paginateForUser($request->user(), $request->completedFilter());
 
-        $tasks = $request->user()->tasks();
-
-        if (isset($filters['completed'])) {
-            $tasks->where('completed', (bool) $filters['completed']);
-        }
-
-        return TaskIndexResource::collection($tasks->latest('id')->paginate(10)->withQueryString());
+        return TaskIndexResource::collection($tasks->withQueryString());
     }
 
-    public function store(SaveTaskRequest $request)
+    public function store(SaveTaskRequest $request): JsonResponse
     {
-        $task = $request->user()->tasks()->make($request->validated());
-
-        if ($task->completed) {
-            $task->completed_at = now();
-        }
-
-        $task->save();
+        $task = $this->service->create($request->user(), $request->validated());
 
         return (new TaskResource($task))->response()->setStatusCode(201);
     }
 
-    public function show(Request $request, string $task)
+    public function show(Request $request, string $task): TaskResource
     {
-        return new TaskResource($request->user()->tasks()->findOrFail($task));
+        return new TaskResource($this->service->findForUser($request->user(), $task));
     }
 
-    public function update(SaveTaskRequest $request, string $task)
+    public function update(SaveTaskRequest $request, string $task): TaskResource
     {
-        $ownedTask = DB::transaction(function () use ($request, $task) {
-            $ownedTask = $request->user()->tasks()->lockForUpdate()->findOrFail($task);
-            $attributes = $request->validated();
-
-            if ($ownedTask->completed && array_key_exists('description', $attributes)) {
-                throw ValidationException::withMessages([
-                    'description' => '已完成的待辦無法修改描述。',
-                ]);
-            }
-
-            $ownedTask->fill($attributes);
-
-            if ($ownedTask->isDirty('completed')) {
-                $ownedTask->completed_at = $ownedTask->completed ? now() : null;
-            }
-
-            $ownedTask->save();
-
-            return $ownedTask;
-        });
-
-        return new TaskResource($ownedTask);
+        return new TaskResource($this->service->update($request->user(), $task, $request->validated()));
     }
 
-    public function destroy(Request $request, string $task)
+    public function destroy(Request $request, string $task): Response
     {
-        $request->user()->tasks()->findOrFail($task)->delete();
+        $this->service->delete($request->user(), $task);
 
         return response()->noContent();
     }
