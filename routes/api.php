@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Route;
 
 // Authentication Routes
 Route::post('me', [JWTAuthController::class, 'me'])->middleware('jwt.auth');
-Route::post('login', [JWTAuthController::class, 'login']);
+Route::post('login', [JWTAuthController::class, 'login'])->middleware('throttle:api-login');
 Route::post('refresh', [JWTAuthController::class, 'refresh'])->middleware('jwt.auth');
 Route::post('logout', [JWTAuthController::class, 'logout'])->middleware('jwt.auth');
 

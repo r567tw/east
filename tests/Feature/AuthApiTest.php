@@ -49,4 +49,19 @@ class AuthApiTest extends TestCase
         $login->assertStatus(401);
         $login->assertJson(['error' => 'Unauthorized']);
     }
+
+    public function test_login_only_accepts_the_api_guard_and_throttles_requests()
+    {
+        $credentials = ['email' => 'test@example.com', 'password' => 'password'];
+
+        $this->postJson('/api/login', $credentials + ['login_type' => 'web'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('login_type');
+
+        for ($attempt = 0; $attempt < 9; $attempt++) {
+            $this->postJson('/api/login', $credentials)->assertUnauthorized();
+        }
+
+        $this->postJson('/api/login', $credentials)->assertTooManyRequests();
+    }
 }

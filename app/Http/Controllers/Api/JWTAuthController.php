@@ -11,18 +11,21 @@ class JWTAuthController extends Controller
     //
     public function login(Request $request)
     {
-        // Validate the request
-        $credentials = $request->only('email', 'password');
+        $credentials = $request->validate([
+            'email' => ['required', 'string'],
+            'password' => ['required', 'string'],
+            'login_type' => ['sometimes', 'in:api'],
+        ]);
 
-        $loginType = $request->get('login_type', 'api');
+        unset($credentials['login_type']);
 
-        if (! $token = auth($loginType)->attempt($credentials)) {
+        if (! $token = auth('api')->attempt($credentials)) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 
         return response()->json([
             'token' => $token,
-        ]);
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function me()
