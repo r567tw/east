@@ -10,7 +10,7 @@ class ShortUrl extends Model
     use HasFactory;
 
     //
-    protected $fillable = ['url', 'short', 'user_id', 'expires_at'];
+    protected $fillable = ['url', 'title', 'short', 'user_id', 'expires_at'];
 
     protected $casts = [
         'expires_at' => 'datetime',

@@ -37,6 +37,7 @@ class ShortUrlService
             try {
                 return $this->shortUrls->createForUser($user, [
                     'url' => $attributes['url'],
+                    'title' => $attributes['title'] ?? null,
                     'short' => $code,
                     'expires_at' => $expiresAt,
                 ]);

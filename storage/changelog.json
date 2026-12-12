@@ -182,7 +182,10 @@
         "date": "2026-12-13",
         "changes": [
             "新增個人 Todo API，登入後可新增、查詢、更新和刪除自己的任務，列表支援分頁和完成狀態篩選",
-            "在 Swagger 加入 Todo API 文件與操作範例"
+            "在 Swagger 加入 Todo API 文件與操作範例",
+            "Todo API 支援新增、更新及查詢選填標籤（tag）",
+            "短網址支援選填標題（title），列表 API 會回傳標題",
+            "補上 Todo 標籤與短網址標題的 Swagger 文件及 API 測試"
         ]
     }
 ]

@@ -78,6 +78,35 @@ class TaskApiTest extends TestCase
         $this->getJson($url)->assertNotFound();
     }
 
+    public function test_task_tag_can_be_created_updated_and_cleared(): void
+    {
+        $this->withToken(JWTAuth::fromUser(User::factory()->create()));
+
+        $untagged = $this->postJson('/api/tasks', ['title' => 'Todo'])
+            ->assertCreated()
+            ->assertJsonPath('data.tag', null);
+        $tagged = $this->postJson('/api/tasks', ['title' => 'Buy milk', 'tag' => 'Shopping'])
+            ->assertCreated()
+            ->assertJsonPath('data.tag', 'Shopping');
+        $id = $tagged->json('data.id');
+        $url = '/api/tasks/'.$id;
+
+        $this->getJson('/api/tasks')->assertOk()
+            ->assertJsonPath('data.0.id', $id)
+            ->assertJsonPath('data.0.tag', 'Shopping')
+            ->assertJsonPath('data.1.id', $untagged->json('data.id'))
+            ->assertJsonPath('data.1.tag', null);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.tag', 'Shopping');
+
+        $this->patchJson($url, ['tag' => 'Errands'])
+            ->assertOk()->assertJsonPath('data.tag', 'Errands');
+        $this->putJson($url, ['title' => 'Buy oat milk'])
+            ->assertOk()->assertJsonPath('data.tag', 'Errands');
+        $this->patchJson($url, ['tag' => null])
+            ->assertOk()->assertJsonPath('data.tag', null);
+        $this->assertDatabaseHas('tasks', ['id' => $id, 'tag' => null]);
+    }
+
     public function test_task_index_is_paginated_filtered_and_scoped_to_the_owner(): void
     {
         $user = User::factory()->create();
@@ -124,10 +153,10 @@ class TaskApiTest extends TestCase
         $task = Task::factory()->for($user)->create();
         $this->withToken(JWTAuth::fromUser($user));
 
-        $this->postJson('/api/tasks', ['description' => str_repeat('a', 256)])
-            ->assertUnprocessable()->assertJsonValidationErrors(['title', 'description']);
-        $this->patchJson('/api/tasks/'.$task->id, ['title' => null, 'completed' => 'yes'])
-            ->assertUnprocessable()->assertJsonValidationErrors(['title', 'completed']);
+        $this->postJson('/api/tasks', ['description' => str_repeat('a', 256), 'tag' => str_repeat('a', 256)])
+            ->assertUnprocessable()->assertJsonValidationErrors(['title', 'description', 'tag']);
+        $this->patchJson('/api/tasks/'.$task->id, ['title' => null, 'completed' => 'yes', 'tag' => ['Shopping']])
+            ->assertUnprocessable()->assertJsonValidationErrors(['title', 'completed', 'tag']);
         $this->getJson('/api/tasks?completed=2')
             ->assertUnprocessable()->assertJsonValidationErrors('completed');
     }

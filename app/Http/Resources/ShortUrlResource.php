@@ -19,6 +19,7 @@ class ShortUrlResource extends JsonResource
             'expires_at' => $this->expires_at,
             'visit_count' => $this->visit_count,
             'url' => $this->url,
+            'title' => $this->title,
             'short' => $this->short,
         ];
     }

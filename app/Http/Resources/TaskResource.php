@@ -12,6 +12,7 @@ class TaskResource extends JsonResource
         return [
             'id' => $this->id,
             'title' => $this->title,
+            'tag' => $this->tag,
             'description' => $this->description,
             'completed' => $this->completed,
             'completed_at' => $this->completed_at?->toJSON(),

@@ -29,7 +29,7 @@ components:
   schemas:
     ShortUrl:
       type: object
-      required: [id, expires_at, visit_count, url, short]
+      required: [id, expires_at, visit_count, url, title, short]
       properties:
         id:
           type: integer
@@ -51,6 +51,12 @@ components:
           format: uri
           description: 原始網址
           example: https://example.com
+        title:
+          type: string
+          nullable: true
+          maxLength: 255
+          description: 選填標題，省略或傳入 null 時不設定標題。
+          example: 活動首頁
         short:
           type: string
           description: 短碼，可用於 GET /s/{code}
@@ -68,10 +74,12 @@ components:
           type: string
           nullable: true
           maxLength: 255
-        long_description:
+        tag:
           type: string
           nullable: true
           maxLength: 255
+          description: 任務的單一標籤。傳入 null 可清除標籤。
+          example: 採買
         completed:
           type: boolean
           example: false
@@ -86,12 +94,20 @@ components:
       allOf:
         - $ref: '#/components/schemas/TaskFields'
         - type: object
-          required: [id, title, description, long_description, completed, created_at, updated_at]
+          required: [id, title, description, tag, completed, completed_at, completion_duration_seconds, created_at, updated_at]
           properties:
             id:
               type: integer
               format: int64
               example: 123
+            completed_at:
+              type: string
+              format: date-time
+              nullable: true
+            completion_duration_seconds:
+              type: integer
+              minimum: 0
+              nullable: true
             created_at:
               type: string
               format: date-time
@@ -103,7 +119,7 @@ components:
 
     TaskSummary:
       type: object
-      required: [id, title, completed, created_at, updated_at]
+      required: [id, title, tag, completed, completed_at, completion_duration_seconds, created_at, updated_at]
       properties:
         id:
           type: integer
@@ -113,8 +129,22 @@ components:
           type: string
           maxLength: 255
           example: 買牛奶
+        tag:
+          type: string
+          nullable: true
+          maxLength: 255
+          description: 任務的單一標籤。傳入 null 可清除標籤。
+          example: 採買
         completed:
           type: boolean
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        completion_duration_seconds:
+          type: integer
+          minimum: 0
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -581,6 +611,12 @@ paths:
                   maxLength: 2048
                   description: 原始網址
                   example: https://example.com
+                title:
+                  type: string
+                  nullable: true
+                  maxLength: 255
+                  description: 選填標題，省略或傳入 null 時不設定標題。
+                  example: 活動首頁
                 code:
                   type: string
                   nullable: true
@@ -597,7 +633,7 @@ paths:
                   example: '2030-01-01T00:00:00+08:00'
       responses:
         "201":
-          description: 已建立短網址。可透過 GET /api/short-url 取得短碼與資源 ID。
+          description: 已建立短網址。可透過 GET /api/short-url 取得短碼、標題與資源 ID。
           content:
             application/json:
               schema:
@@ -712,6 +748,7 @@ paths:
               $ref: '#/components/schemas/TaskWrite'
             example:
               title: 買牛奶
+              tag: 採買
       responses:
         "201":
           description: 任務已建立

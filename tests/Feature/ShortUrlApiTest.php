@@ -90,6 +90,43 @@ class ShortUrlApiTest extends TestCase
         ]);
     }
 
+    public function test_short_url_title_is_optional_and_returned_in_the_list(): void
+    {
+        $this->withToken(JWTAuth::fromUser(User::factory()->create()));
+
+        $this->postJson('/api/short-url', [
+            'url' => 'https://example.com/event',
+            'title' => '活動首頁',
+        ])->assertCreated();
+        $this->postJson('/api/short-url', [
+            'url' => 'https://example.com/no-title',
+            'title' => null,
+        ])->assertCreated();
+        $this->postJson('/api/short-url', [
+            'url' => 'https://example.com/omitted-title',
+        ])->assertCreated();
+
+        $this->getJson('/api/short-url')->assertOk()
+            ->assertJsonPath('data.0.url', 'https://example.com/omitted-title')
+            ->assertJsonPath('data.0.title', null)
+            ->assertJsonPath('data.1.url', 'https://example.com/no-title')
+            ->assertJsonPath('data.1.title', null)
+            ->assertJsonPath('data.2.url', 'https://example.com/event')
+            ->assertJsonPath('data.2.title', '活動首頁');
+    }
+
+    public function test_short_url_store_rejects_invalid_titles(): void
+    {
+        $this->withToken(JWTAuth::fromUser(User::factory()->create()));
+
+        foreach ([str_repeat('a', 256), ['活動首頁']] as $title) {
+            $this->postJson('/api/short-url', [
+                'url' => 'https://example.com',
+                'title' => $title,
+            ])->assertUnprocessable()->assertJsonValidationErrors('title');
+        }
+    }
+
     public function test_short_url_store_has_expires_at_authorized()
     {
         $user = User::factory()->create();

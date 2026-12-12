@@ -12,6 +12,7 @@ class Task extends Model
 
     protected $fillable = [
         'title',
+        'tag',
         'description',
         'completed',
     ];
