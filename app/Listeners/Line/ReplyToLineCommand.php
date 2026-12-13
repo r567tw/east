@@ -8,7 +8,6 @@ use App\Clients\GeminiAiClient;
 use App\Clients\LineClient;
 use App\Clients\WeatherClient;
 use App\Events\Line\CommandEvent;
-use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 
 class ReplyToLineCommand
@@ -18,16 +17,16 @@ class ReplyToLineCommand
     public function handle(CommandEvent $event): void
     {
         $command = trim(str_replace('／', '/', mb_strtolower($event->command)));
-        $result = $this->processCommand(trim(mb_substr($command, 1)), $event->userId);
+        $result = $this->processCommand(trim(mb_substr($command, 1)));
         $this->lineClient->sendMessage($event->replyToken, $result);
     }
 
-    private function processCommand(string $command, ?string $userId): string
+    private function processCommand(string $command): string
     {
         return match (true) {
             preg_match('/^(?:空氣品質|空氣|空汙|air)(?:\s|$)/u', $command) === 1 => $this->processAirQualityCommand($command),
             str_starts_with($command, '天氣') => $this->processWeatherCommand($command),
-            $command === '位置' => $this->processLocationCommand($userId),
+            $command === '位置' => '請傳送 LINE 位置訊息，即可查詢所在城市。',
             str_starts_with($command, '運勢') => $this->processAstroCommand($command),
             str_starts_with($command, '精簡') => GeminiAiClient::summarizeText(str_replace('精簡', '', $command)) ?: '無法精簡該段文字。',
             str_starts_with($command, '翻譯') => GeminiAiClient::translate(str_replace('翻譯', '', $command)) ?: '無法翻譯該段文字。',
@@ -36,21 +35,6 @@ class ReplyToLineCommand
                 default => "未知指令：{$command}",
             },
         };
-    }
-
-    private function processLocationCommand(?string $userId): string
-    {
-        $user = $userId === null ? null : User::where('line_user_id', $userId)->first();
-
-        if ($user === null) {
-            return '請先綁定 LINE 帳號。';
-        }
-
-        if (empty($user->location)) {
-            return '請先設定你的位置。';
-        }
-
-        return "你的經緯度: {$user->lat},{$user->lng}\n城市：{$user->location}";
     }
 
     private function processWeatherCommand(string $command): string

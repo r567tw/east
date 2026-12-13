@@ -24,8 +24,10 @@ class AuthApiTest extends TestCase
 
         // me (需帶 token)
         $me = $this->withHeader('Authorization', "Bearer $token")->postJson('/api/me');
-        $me->assertStatus(200);
-        $this->assertEquals($user->email, $me->json('email'));
+        $me->assertOk()->assertExactJson([
+            'email' => $user->email,
+            'name' => $user->name
+        ]);
 
         // refresh (需帶 token)
         $refresh = $this->withHeader('Authorization', "Bearer $token")->postJson('/api/refresh');

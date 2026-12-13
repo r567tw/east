@@ -6,17 +6,13 @@ use App\Events\Line\CommandEvent;
 use App\Events\Line\InvalidEvent;
 use App\Events\Line\MessageEvent;
 use App\Listeners\Line\ReplyToLineCommand;
-use App\Models\User;
 use App\Services\LineWebhookService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class LineWebhookServiceTest extends TestCase
 {
-    use RefreshDatabase;
-
     public function test_handle_dispatches_text_messages_and_commands(): void
     {
         Event::fake([
@@ -86,19 +82,15 @@ class LineWebhookServiceTest extends TestCase
         $this->assertStringContainsString('射手座', $result);
     }
 
-    public function test_weather_requires_a_location_even_for_linked_users(): void
+    public function test_weather_requires_a_location(): void
     {
-        $this->assertStringContainsString('請提供地點', $this->commandReply('天氣', ['location' => '高雄市']));
+        $this->assertStringContainsString('請提供地點', $this->commandReply('天氣'));
         Http::assertSentCount(1);
     }
 
-    public function test_air_quality_requires_coordinates_even_for_linked_users(): void
+    public function test_air_quality_requires_coordinates(): void
     {
-        $this->assertStringContainsString('請提供經緯度', $this->commandReply('空氣', [
-            'lat' => 25.033,
-            'lng' => 121.5654,
-            'location' => '臺北市',
-        ]));
+        $this->assertStringContainsString('請提供經緯度', $this->commandReply('空氣'));
         Http::assertSentCount(1);
     }
 
@@ -113,22 +105,9 @@ class LineWebhookServiceTest extends TestCase
         $this->assertStringContainsString('Laravel Version', $result);
     }
 
-    public function test_process_command_location_no_user()
+    public function test_location_command_requests_a_line_location_message(): void
     {
-        $result = $this->commandReply('位置');
-        $this->assertStringContainsString('請先綁定 LINE 帳號', $result);
-    }
-
-    public function test_process_command_location_no_location()
-    {
-        $result = $this->commandReply('位置', ['location' => null]);
-        $this->assertStringContainsString('請先設定你的位置', $result);
-    }
-
-    public function test_process_command_location_with_location()
-    {
-        $result = $this->commandReply('位置', ['lat' => 123, 'lng' => 456, 'location' => '台北市']);
-        $this->assertStringContainsString('城市：台北市', $result);
+        $this->assertSame('請傳送 LINE 位置訊息，即可查詢所在城市。', $this->commandReply('位置'));
     }
 
     public function test_process_command_simple()
@@ -143,10 +122,7 @@ class LineWebhookServiceTest extends TestCase
         $this->assertIsString($result);
     }
 
-    /**
-     * @param  array<string, mixed>|null  $userAttributes
-     */
-    private function commandReply(string $command, ?array $userAttributes = null): string
+    private function commandReply(string $command): string
     {
         Http::fake(function ($request) {
             if ($request->url() === 'https://api.line.me/v2/bot/message/reply') {
@@ -163,14 +139,7 @@ class LineWebhookServiceTest extends TestCase
         });
         config(['line.line_access_token' => 'test-access-token']);
 
-        $userId = null;
-        if ($userAttributes !== null) {
-            $user = User::factory()->make();
-            $user->forceFill($userAttributes + ['line_user_id' => 'U_COMMAND_TEST'])->save();
-            $userId = $user->line_user_id;
-        }
-
-        app(ReplyToLineCommand::class)->handle(new CommandEvent('test-reply-token', $userId, '/'.$command));
+        app(ReplyToLineCommand::class)->handle(new CommandEvent('test-reply-token', 'U_COMMAND_TEST', '/'.$command));
 
         $request = Http::recorded(
             fn ($request) => $request->url() === 'https://api.line.me/v2/bot/message/reply'

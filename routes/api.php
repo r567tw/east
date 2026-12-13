@@ -35,4 +35,3 @@ Route::apiResource('tasks', TaskController::class)->middleware(['jwt.auth', 'thr
 
 // For Line Bot Custom Integration
 Route::post('get-our-location', [LocationController::class, 'getOurLocation'])->name('get.our.location')->middleware(['throttle:10,1']);
-Route::post('set-our-location', [LocationController::class, 'setOurLocation'])->name('set.our.location')->middleware(['jwt.auth', 'throttle:api']);

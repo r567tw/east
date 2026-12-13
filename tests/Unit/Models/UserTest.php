@@ -39,6 +39,5 @@ class UserTest extends TestCase
         $claims = $model->getJWTCustomClaims();
         $this->assertArrayHasKey('email', $claims);
         $this->assertArrayHasKey('name', $claims);
-        $this->assertArrayHasKey('user_type', $claims);
     }
 }

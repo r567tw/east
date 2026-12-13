@@ -30,16 +30,15 @@ class JWTAuthController extends Controller
 
     public function me()
     {
-        $token = JWTAuth::getToken();
-        $payload = JWTAuth::setToken($token)->getPayload();
-        $userType = $payload->get('user_type');
-        $guard = $userType === 'user' ? 'api' : 'customer';
-        $user = auth()->guard($guard)->user();
+        $user = auth('api')->user();
+
+        if ($user === null) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
 
         return response()->json([
             'email' => $user->email,
-            'name' => $user->name,
-            'user_type' => $userType,
+            'name' => $user->name
         ]);
     }
 

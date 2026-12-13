@@ -18,17 +18,5 @@ class DatabaseSeeder extends Seeder
         //     'name' => 'Test User',
         //     'email' => 'test@example.com',
         // ]);
-
-        // Task::factory(3)->create();
-
-        // Book::factory(10)->create()->each(function (Book $book) {
-        //     $number = random_int(1, 5);
-
-        //     Review::factory()->count($number)->good()->for($book)->create();
-
-        //     $number = random_int(1, 5);
-
-        //     Review::factory()->count($number)->bad()->for($book)->create();
-        // });
     }
 }
