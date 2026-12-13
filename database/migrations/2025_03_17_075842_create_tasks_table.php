@@ -15,9 +15,12 @@ return new class extends Migration
             $table->id();
             $table->string('title');
             $table->string('description')->nullable();
-            $table->string('long_description')->nullable();
             $table->boolean('completed')->default(false);
             $table->timestamps();
+            $table->foreignId('user_id')->nullable()->constrained();
+            $table->timestamp('completed_at')->nullable();
+            $table->string('tag')->nullable();
+            $table->index(['user_id', 'id']);
         });
     }
 

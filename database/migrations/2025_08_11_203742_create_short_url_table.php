@@ -13,10 +13,14 @@ return new class extends Migration
     {
         Schema::create('short_urls', function (Blueprint $table) {
             $table->id();
-            $table->string('short', 6)->unique();
+            $table->string('short', 32)->unique();
             $table->text('url');
-            $table->timestamp('expires_at')->index();
+            $table->timestamp('expires_at')->nullable()->index();
             $table->timestamps();
+            $table->foreignId('user_id')->constrained();
+            $table->integer('visit_count')->default(0);
+            $table->string('user_type')->default('user');
+            $table->string('title')->nullable();
         });
     }
 
