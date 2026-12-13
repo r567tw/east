@@ -20,10 +20,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('update-short-url', fn (User $user, ShortUrl $shortUrl): bool => $user->id === $shortUrl->user_id);
         Gate::define('delete-short-url', fn (User $user, ShortUrl $shortUrl): bool => $user->id === $shortUrl->user_id);
 
-        RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
-        });
-
         RateLimiter::for('api-login', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
     }
 }
