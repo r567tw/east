@@ -28,6 +28,8 @@ return new class extends Migration
     public function down(): void
     {
         // Clean up tables from databases created before consolidation.
+        Schema::dropIfExists('cache_locks');
+        Schema::dropIfExists('cache');
         Schema::dropIfExists('sessions');
         Schema::dropIfExists('personal_access_tokens');
         Schema::dropIfExists('password_reset_tokens');
